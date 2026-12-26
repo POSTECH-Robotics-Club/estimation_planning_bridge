@@ -1,0 +1,24 @@
+<mujoco model="bipedal_robot_mud_scene">
+    <compiler angle="degree" coordinate="local" inertiafromgeom="true"/>
+    <option integrator="RK4" timestep="0.002"/>
+    <include file="robot_cad.xml"/>
+    
+    <default>
+        <joint armature="0.01" damping="0.1" limited="true"/>
+    </default>
+
+    <asset>
+        <texture builtin="gradient" height="100" rgb1=".4 .5 .6" rgb2="0 0 0" type="skybox" width="100"/>
+        <texture builtin="flat" height="128" name="mud_texture" rgb1=".25 .15 .1" rgb2=".15 .1 .05" type="2d" width="128"/>
+        <material name="mud_mat" reflectance="0.0" texture="mud_texture" texrepeat="30 30"/>
+    </asset>
+
+    <worldbody>
+        <light active="true" dir="0 0 -1" directional="true" pos="0 0 10"/>
+        
+        <geom condim="3" name="floor" pos="0 0 0" size="50 50 0.1" type="plane" material="mud_mat"
+              friction="0.6 0.05 0.01"
+              solimp="0.8 0.95 0.2 0.5 2"
+              solref="0.02 2.5"/>
+    </worldbody>
+</mujoco>

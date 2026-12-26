@@ -1,0 +1,83 @@
+<mujoco model="perlin_triangle_washboard_world">
+    <option timestep="0.000025" gravity="0 0 -9.81"/>
+    <compiler angle="radian"/>
+
+    <asset>
+        <!-- 지면 텍스처 및 재질 -->
+        <texture type="skybox" builtin="gradient" rgb1="0.8 0.8 0.8" rgb2="0.1 0.1 0.1" width="512" height="3072"/>
+        <texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.15 0.2 0.25" rgb2="0.05 0.1 0.15" markrgb="0.8 0.8 0.8" width="600" height="600"/>
+        <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="10 10" reflectance="0.1"/>
+
+        <!-- robot_cad.xml에서 참조하는 바퀴 재질 -->
+        <texture type="2d" name="wheel_texture" builtin="checker" mark="edge" rgb1="0.0 0.0 0.0" rgb2="0.2 0.2 0.2" markrgb="0.3 0.3 0.3" width="300" height="300"/>
+        <material name="wheel_material" texture="wheel_texture" texuniform="true" texrepeat="5 5"/>
+
+        <!-- 과속방지턱 및 벽 재질 -->
+        <texture type="2d" name="bump_texture" builtin="checker" mark="cross" rgb1="0.8 0.3 0.1" rgb2="0.2 0.2 0.2" markrgb="0.9 0.9 0.9" width="400" height="400"/>
+        <material name="bump_mat" texture="bump_texture" texuniform="true" texrepeat="1 10" reflectance="0.1"/>
+        <material name="wall_mat" texture="bump_texture" texuniform="true" texrepeat="2 2" reflectance="0.05"/>
+    </asset>
+
+    <include file="robot_cad.xml"/>
+    
+    <statistic center="0 0 0.5" extent="8.0"/>
+    <visual>
+        <headlight diffuse="0.7 0.7 0.7" ambient="0.3 0.3 0.3" specular="0.1 0.1 0.1"/>
+        <rgba haze="0.15 0.25 0.35 1"/>
+        <global azimuth="140" elevation="-30"/>
+    </visual>
+
+    <worldbody>
+        <light pos="0 0 4.0" dir="0 0 -1" directional="true"/>
+        <geom name="floor" size="7 7 0.05" pos="0 0 -0.05" type="plane" material="groundplane"/>
+
+        <!-- 12m x 12m 외곽 벽 -->
+        <geom name="wall_outer_n" type="box" size="6.05 0.05 0.4" pos="0 6 0.4" material="wall_mat"/>
+        <geom name="wall_outer_s" type="box" size="6.05 0.05 0.4" pos="0 -6 0.4" material="wall_mat"/>
+        <geom name="wall_outer_e" type="box" size="0.05 6.05 0.4" pos="6 0 0.4" material="wall_mat"/>
+        <geom name="wall_outer_w" type="box" size="0.05 6.05 0.4" pos="-6 0 0.4" material="wall_mat"/>
+
+        <!-- ==================================================== -->
+        <!-- 📐 음수 Z 매립 적용 삼각형 (^^^^) 연속 과속방지턱 -->
+        <!-- ==================================================== -->
+        <geom name="bump_0" type="box" size="0.0800 6.0 0.0800" pos="-5.00 0 -0.0725" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_1" type="box" size="0.0800 6.0 0.0800" pos="-4.75 0 -0.0745" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_2" type="box" size="0.0800 6.0 0.0800" pos="-4.50 0 -0.0750" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_3" type="box" size="0.0800 6.0 0.0800" pos="-4.25 0 -0.0600" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_4" type="box" size="0.0800 6.0 0.0800" pos="-4.00 0 -0.0503" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_5" type="box" size="0.0800 6.0 0.0800" pos="-3.75 0 -0.0479" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_6" type="box" size="0.0800 6.0 0.0800" pos="-3.50 0 -0.0507" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_7" type="box" size="0.0800 6.0 0.0800" pos="-3.25 0 -0.0513" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_8" type="box" size="0.0800 6.0 0.0800" pos="-3.00 0 -0.0557" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_9" type="box" size="0.0800 6.0 0.0800" pos="-2.75 0 -0.0685" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_10" type="box" size="0.0800 6.0 0.0800" pos="-2.50 0 -0.0675" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_11" type="box" size="0.0800 6.0 0.0800" pos="-2.25 0 -0.0667" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_12" type="box" size="0.0800 6.0 0.0800" pos="-2.00 0 -0.0575" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_13" type="box" size="0.0800 6.0 0.0800" pos="-1.75 0 -0.0636" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_14" type="box" size="0.0800 6.0 0.0800" pos="-1.50 0 -0.0653" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_15" type="box" size="0.0800 6.0 0.0800" pos="-1.25 0 -0.0742" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_16" type="box" size="0.0800 6.0 0.0800" pos="-1.00 0 -0.0749" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_17" type="box" size="0.0800 6.0 0.0800" pos="1.00 0 -0.0540" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_18" type="box" size="0.0800 6.0 0.0800" pos="1.25 0 -0.0611" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_19" type="box" size="0.0800 6.0 0.0800" pos="1.50 0 -0.0699" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_20" type="box" size="0.0800 6.0 0.0800" pos="1.75 0 -0.0653" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_21" type="box" size="0.0800 6.0 0.0800" pos="2.00 0 -0.0535" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_22" type="box" size="0.0800 6.0 0.0800" pos="2.25 0 -0.0578" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_23" type="box" size="0.0800 6.0 0.0800" pos="2.50 0 -0.0708" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_24" type="box" size="0.0800 6.0 0.0800" pos="2.75 0 -0.0707" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_25" type="box" size="0.0800 6.0 0.0800" pos="3.00 0 -0.0746" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_26" type="box" size="0.0800 6.0 0.0800" pos="3.25 0 -0.0781" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_27" type="box" size="0.0800 6.0 0.0800" pos="3.50 0 -0.0822" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_28" type="box" size="0.0800 6.0 0.0800" pos="3.75 0 -0.0636" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_29" type="box" size="0.0800 6.0 0.0800" pos="4.00 0 -0.0578" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_30" type="box" size="0.0800 6.0 0.0800" pos="4.25 0 -0.0528" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_31" type="box" size="0.0800 6.0 0.0800" pos="4.50 0 -0.0527" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_32" type="box" size="0.0800 6.0 0.0800" pos="4.75 0 -0.0506" euler="0 0.7854 0" material="bump_mat"/>
+        <geom name="bump_33" type="box" size="0.0800 6.0 0.0800" pos="5.00 0 -0.0577" euler="0 0.7854 0" material="bump_mat"/>
+    </worldbody>
+
+    <contact>
+        <exclude body1="robot_body" body2="l_wheel"/>
+        <exclude body1="robot_body" body2="r_wheel"/>
+    </contact>
+</mujoco>

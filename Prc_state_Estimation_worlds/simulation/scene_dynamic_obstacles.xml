@@ -1,0 +1,150 @@
+<mujoco model="dynamic_obstacles_world">
+    <option timestep="0.000025" gravity="0 0 -9.81"/>
+    <compiler angle="radian"/>
+
+    <asset>
+        <texture type="skybox" builtin="gradient" rgb1="0.8 0.8 0.8" rgb2="0.1 0.1 0.1" width="512" height="3072"/>
+        <texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.15 0.2 0.25" rgb2="0.05 0.1 0.15" markrgb="0.8 0.8 0.8" width="600" height="600"/>
+        <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="10 10" reflectance="0.1"/>
+        <texture type="2d" name="wheel_texture" builtin="checker" mark="edge" rgb1="0.0 0.0 0.0" rgb2="0.2 0.2 0.2" markrgb="0.3 0.3 0.3" width="300" height="300"/>
+        <material name="wheel_material" texture="wheel_texture" texuniform="true" texrepeat="5 5"/>
+        <texture type="2d" name="wall_texture" builtin="checker" mark="cross" rgb1="0.8 0.3 0.1" rgb2="0.2 0.2 0.2" markrgb="0.9 0.9 0.9" width="400" height="400"/>
+        <material name="wall_mat" texture="wall_texture" texuniform="true" texrepeat="2 2" reflectance="0.05"/>
+    </asset>
+
+    <include file="robot_cad.xml"/>
+    
+    <statistic center="0 0 0.5" extent="8.0"/>
+    <visual>
+        <headlight diffuse="0.7 0.7 0.7" ambient="0.3 0.3 0.3" specular="0.1 0.1 0.1"/>
+        <rgba haze="0.15 0.25 0.35 1"/>
+        <global azimuth="140" elevation="-30"/>
+    </visual>
+
+    <worldbody>
+        <light pos="0 0 4.0" dir="0 0 -1" directional="true"/>
+        <geom name="floor" size="7 7 0.05" pos="0 0 -0.05" type="plane" material="groundplane"/>
+
+        <!-- 12m x 12m 외곽 벽 -->
+        <geom name="wall_n" type="box" size="6.05 0.05 0.5" pos="0 6 0.5" material="wall_mat"/>
+        <geom name="wall_s" type="box" size="6.05 0.05 0.5" pos="0 -6 0.5" material="wall_mat"/>
+        <geom name="wall_e" type="box" size="0.05 6.05 0.5" pos="6 0 0.5" material="wall_mat"/>
+        <geom name="wall_w" type="box" size="0.05 6.05 0.5" pos="-6 0 0.5" material="wall_mat"/>
+
+        
+        <body name="obs_0" pos="-4.80 3.59 0.3">
+            <joint name="obs_0_x" type="slide" axis="1 0 0" damping="0.5"/>
+            <joint name="obs_0_y" type="slide" axis="0 1 0" damping="0.5"/>
+            <geom type="cylinder" size="0.15 0.3" rgba="0.2 0.6 0.8 1" mass="5.0" condim="3"/>
+        </body>
+        <body name="obs_1" pos="2.23 -2.63 0.3">
+            <joint name="obs_1_x" type="slide" axis="1 0 0" damping="0.5"/>
+            <joint name="obs_1_y" type="slide" axis="0 1 0" damping="0.5"/>
+            <geom type="cylinder" size="0.15 0.3" rgba="0.2 0.6 0.8 1" mass="5.0" condim="3"/>
+        </body>
+        <body name="obs_2" pos="-1.54 2.14 0.3">
+            <joint name="obs_2_x" type="slide" axis="1 0 0" damping="0.5"/>
+            <joint name="obs_2_y" type="slide" axis="0 1 0" damping="0.5"/>
+            <geom type="cylinder" size="0.15 0.3" rgba="0.2 0.6 0.8 1" mass="5.0" condim="3"/>
+        </body>
+        <body name="obs_3" pos="2.71 -1.96 0.3">
+            <joint name="obs_3_x" type="slide" axis="1 0 0" damping="0.5"/>
+            <joint name="obs_3_y" type="slide" axis="0 1 0" damping="0.5"/>
+            <geom type="cylinder" size="0.15 0.3" rgba="0.2 0.6 0.8 1" mass="5.0" condim="3"/>
+        </body>
+        <body name="obs_4" pos="4.55 -3.51 0.3">
+            <joint name="obs_4_x" type="slide" axis="1 0 0" damping="0.5"/>
+            <joint name="obs_4_y" type="slide" axis="0 1 0" damping="0.5"/>
+            <geom type="cylinder" size="0.15 0.3" rgba="0.2 0.6 0.8 1" mass="5.0" condim="3"/>
+        </body>
+        <body name="obs_5" pos="-0.76 4.42 0.3">
+            <joint name="obs_5_x" type="slide" axis="1 0 0" damping="0.5"/>
+            <joint name="obs_5_y" type="slide" axis="0 1 0" damping="0.5"/>
+            <geom type="cylinder" size="0.15 0.3" rgba="0.2 0.6 0.8 1" mass="5.0" condim="3"/>
+        </body>
+        <body name="obs_6" pos="-1.32 -1.24 0.3">
+            <joint name="obs_6_x" type="slide" axis="1 0 0" damping="0.5"/>
+            <joint name="obs_6_y" type="slide" axis="0 1 0" damping="0.5"/>
+            <geom type="cylinder" size="0.15 0.3" rgba="0.2 0.6 0.8 1" mass="5.0" condim="3"/>
+        </body>
+        <body name="obs_7" pos="-1.13 -3.89 0.3">
+            <joint name="obs_7_x" type="slide" axis="1 0 0" damping="0.5"/>
+            <joint name="obs_7_y" type="slide" axis="0 1 0" damping="0.5"/>
+            <geom type="cylinder" size="0.15 0.3" rgba="0.2 0.6 0.8 1" mass="5.0" condim="3"/>
+        </body>
+        <body name="obs_8" pos="-3.54 -3.70 0.3">
+            <joint name="obs_8_x" type="slide" axis="1 0 0" damping="0.5"/>
+            <joint name="obs_8_y" type="slide" axis="0 1 0" damping="0.5"/>
+            <geom type="cylinder" size="0.15 0.3" rgba="0.2 0.6 0.8 1" mass="5.0" condim="3"/>
+        </body>
+        <body name="obs_9" pos="-1.65 -3.48 0.3">
+            <joint name="obs_9_x" type="slide" axis="1 0 0" damping="0.5"/>
+            <joint name="obs_9_y" type="slide" axis="0 1 0" damping="0.5"/>
+            <geom type="cylinder" size="0.15 0.3" rgba="0.2 0.6 0.8 1" mass="5.0" condim="3"/>
+        </body>
+        <body name="obs_10" pos="-3.30 1.38 0.3">
+            <joint name="obs_10_x" type="slide" axis="1 0 0" damping="0.5"/>
+            <joint name="obs_10_y" type="slide" axis="0 1 0" damping="0.5"/>
+            <geom type="cylinder" size="0.15 0.3" rgba="0.2 0.6 0.8 1" mass="5.0" condim="3"/>
+        </body>
+        <body name="obs_11" pos="1.10 4.72 0.3">
+            <joint name="obs_11_x" type="slide" axis="1 0 0" damping="0.5"/>
+            <joint name="obs_11_y" type="slide" axis="0 1 0" damping="0.5"/>
+            <geom type="cylinder" size="0.15 0.3" rgba="0.2 0.6 0.8 1" mass="5.0" condim="3"/>
+        </body>
+        <body name="obs_12" pos="-2.63 -1.79 0.3">
+            <joint name="obs_12_x" type="slide" axis="1 0 0" damping="0.5"/>
+            <joint name="obs_12_y" type="slide" axis="0 1 0" damping="0.5"/>
+            <geom type="cylinder" size="0.15 0.3" rgba="0.2 0.6 0.8 1" mass="5.0" condim="3"/>
+        </body>
+        <body name="obs_13" pos="2.67 0.11 0.3">
+            <joint name="obs_13_x" type="slide" axis="1 0 0" damping="0.5"/>
+            <joint name="obs_13_y" type="slide" axis="0 1 0" damping="0.5"/>
+            <geom type="cylinder" size="0.15 0.3" rgba="0.2 0.6 0.8 1" mass="5.0" condim="3"/>
+        </body>
+        <body name="obs_14" pos="-4.89 -1.49 0.3">
+            <joint name="obs_14_x" type="slide" axis="1 0 0" damping="0.5"/>
+            <joint name="obs_14_y" type="slide" axis="0 1 0" damping="0.5"/>
+            <geom type="cylinder" size="0.15 0.3" rgba="0.2 0.6 0.8 1" mass="5.0" condim="3"/>
+        </body>
+    </worldbody>
+    
+    <actuator>
+        
+        <velocity name="obs_0_vx" joint="obs_0_x" kv="50"/>
+        <velocity name="obs_0_vy" joint="obs_0_y" kv="50"/>
+        <velocity name="obs_1_vx" joint="obs_1_x" kv="50"/>
+        <velocity name="obs_1_vy" joint="obs_1_y" kv="50"/>
+        <velocity name="obs_2_vx" joint="obs_2_x" kv="50"/>
+        <velocity name="obs_2_vy" joint="obs_2_y" kv="50"/>
+        <velocity name="obs_3_vx" joint="obs_3_x" kv="50"/>
+        <velocity name="obs_3_vy" joint="obs_3_y" kv="50"/>
+        <velocity name="obs_4_vx" joint="obs_4_x" kv="50"/>
+        <velocity name="obs_4_vy" joint="obs_4_y" kv="50"/>
+        <velocity name="obs_5_vx" joint="obs_5_x" kv="50"/>
+        <velocity name="obs_5_vy" joint="obs_5_y" kv="50"/>
+        <velocity name="obs_6_vx" joint="obs_6_x" kv="50"/>
+        <velocity name="obs_6_vy" joint="obs_6_y" kv="50"/>
+        <velocity name="obs_7_vx" joint="obs_7_x" kv="50"/>
+        <velocity name="obs_7_vy" joint="obs_7_y" kv="50"/>
+        <velocity name="obs_8_vx" joint="obs_8_x" kv="50"/>
+        <velocity name="obs_8_vy" joint="obs_8_y" kv="50"/>
+        <velocity name="obs_9_vx" joint="obs_9_x" kv="50"/>
+        <velocity name="obs_9_vy" joint="obs_9_y" kv="50"/>
+        <velocity name="obs_10_vx" joint="obs_10_x" kv="50"/>
+        <velocity name="obs_10_vy" joint="obs_10_y" kv="50"/>
+        <velocity name="obs_11_vx" joint="obs_11_x" kv="50"/>
+        <velocity name="obs_11_vy" joint="obs_11_y" kv="50"/>
+        <velocity name="obs_12_vx" joint="obs_12_x" kv="50"/>
+        <velocity name="obs_12_vy" joint="obs_12_y" kv="50"/>
+        <velocity name="obs_13_vx" joint="obs_13_x" kv="50"/>
+        <velocity name="obs_13_vy" joint="obs_13_y" kv="50"/>
+        <velocity name="obs_14_vx" joint="obs_14_x" kv="50"/>
+        <velocity name="obs_14_vy" joint="obs_14_y" kv="50"/>
+    </actuator>
+
+    <contact>
+        <exclude body1="robot_body" body2="l_wheel"/>
+        <exclude body1="robot_body" body2="r_wheel"/>
+    </contact>
+</mujoco>

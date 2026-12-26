@@ -1,0 +1,182 @@
+<mujoco model="dense_large_maze_world">
+    <option timestep="0.000025" gravity="0 0 -9.81"/>
+    <compiler angle="radian"/>
+    <include file="robot_cad.xml"/>
+    
+    <statistic center="0 0 0.5" extent="8.0"/>
+    <visual>
+        <headlight diffuse="0.7 0.7 0.7" ambient="0.3 0.3 0.3" specular="0.1 0.1 0.1"/>
+        <rgba haze="0.15 0.25 0.35 1"/>
+        <global azimuth="140" elevation="-30"/>
+    </visual>
+
+    <asset>
+        <texture type="skybox" builtin="gradient" rgb1="0.8 0.8 0.8" rgb2="0.1 0.1 0.1" width="512" height="3072"/>
+        <texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.15 0.2 0.25" rgb2="0.05 0.1 0.15" markrgb="0.8 0.8 0.8" width="600" height="600"/>
+        <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="12 12" reflectance="0.1"/>
+        
+        <!-- 로봇 바퀴 재질 -->
+        <texture type="2d" name="wheel_texture" builtin="checker" mark="edge" rgb1="0.0 0.0 0.0" rgb2="0.2 0.2 0.2" markrgb="0.3 0.3 0.3" width="300" height="300"/>
+        <material name="wheel_material" texture="wheel_texture" texuniform="true" texrepeat="5 5"/>
+
+        <!-- 벽면 및 기둥 재질 -->
+        <texture type="2d" name="wall_texture" builtin="checker" mark="cross" rgb1="0.6 0.3 0.1" rgb2="0.2 0.2 0.2" markrgb="0.9 0.9 0.9" width="400" height="400"/>
+        <material name="wall_mat" texture="wall_texture" texuniform="true" texrepeat="1 1" reflectance="0.05"/>
+        <material name="pillar_mat" rgba="0.2 0.7 0.5 1"/>
+    </asset>
+
+    <worldbody>
+        <light pos="0 0 4.0" dir="0 0 -1" directional="true"/>
+        <geom name="floor" size="7 7 0.05" pos="0 0 -0.05" type="plane" material="groundplane"/>
+
+        <!-- ==================================================== -->
+        <!-- 🧱 12m x 12m 외곽 벽 -->
+        <!-- ==================================================== -->
+        <geom name="wall_outer_n" type="box" size="6.05 0.05 0.4" pos="0 6 0.4" material="wall_mat"/>
+        <geom name="wall_outer_s" type="box" size="6.05 0.05 0.4" pos="0 -6 0.4" material="wall_mat"/>
+        <geom name="wall_outer_e" type="box" size="0.05 6.05 0.4" pos="6 0 0.4" material="wall_mat"/>
+        <geom name="wall_outer_w" type="box" size="0.05 6.05 0.4" pos="-6 0 0.4" material="wall_mat"/>
+
+        <!-- ==================================================== -->
+        <!-- 🧩 촘촘한 고밀도 내부 미로 파티션 (가로 벽) -->
+        <!-- ==================================================== -->
+        <!-- Row y = 5.0 -->
+        <geom name="h_w_5_1" type="box" size="0.55 0.05 0.4" pos="-4.5 5.0 0.4" material="wall_mat"/>
+        <geom name="h_w_5_2" type="box" size="0.55 0.05 0.4" pos="-1.5 5.0 0.4" material="wall_mat"/>
+        <geom name="h_w_5_3" type="box" size="0.55 0.05 0.4" pos="1.5 5.0 0.4" material="wall_mat"/>
+        <geom name="h_w_5_4" type="box" size="0.55 0.05 0.4" pos="4.5 5.0 0.4" material="wall_mat"/>
+
+        <!-- Row y = 4.0 -->
+        <geom name="h_w_4_1" type="box" size="0.55 0.05 0.4" pos="-3.5 4.0 0.4" material="wall_mat"/>
+        <geom name="h_w_4_2" type="box" size="0.55 0.05 0.4" pos="-0.5 4.0 0.4" material="wall_mat"/>
+        <geom name="h_w_4_3" type="box" size="0.55 0.05 0.4" pos="2.5 4.0 0.4" material="wall_mat"/>
+        <geom name="h_w_4_4" type="box" size="0.55 0.05 0.4" pos="4.5 4.0 0.4" material="wall_mat"/>
+
+        <!-- Row y = 3.0 -->
+        <geom name="h_w_3_1" type="box" size="0.55 0.05 0.4" pos="-5.5 3.0 0.4" material="wall_mat"/>
+        <geom name="h_w_3_2" type="box" size="0.55 0.05 0.4" pos="-2.5 3.0 0.4" material="wall_mat"/>
+        <geom name="h_w_3_3" type="box" size="0.55 0.05 0.4" pos="0.5 3.0 0.4" material="wall_mat"/>
+        <geom name="h_w_3_4" type="box" size="0.55 0.05 0.4" pos="3.5 3.0 0.4" material="wall_mat"/>
+
+        <!-- Row y = 2.0 -->
+        <geom name="h_w_2_1" type="box" size="0.55 0.05 0.4" pos="-4.5 2.0 0.4" material="wall_mat"/>
+        <geom name="h_w_2_2" type="box" size="0.55 0.05 0.4" pos="-1.5 2.0 0.4" material="wall_mat"/>
+        <geom name="h_w_2_3" type="box" size="0.55 0.05 0.4" pos="1.5 2.0 0.4" material="wall_mat"/>
+        <geom name="h_w_2_4" type="box" size="0.55 0.05 0.4" pos="4.5 2.0 0.4" material="wall_mat"/>
+
+        <!-- Row y = 1.0 -->
+        <geom name="h_w_1_1" type="box" size="0.55 0.05 0.4" pos="-3.5 1.0 0.4" material="wall_mat"/>
+        <geom name="h_w_1_2" type="box" size="0.55 0.05 0.4" pos="-1.5 1.0 0.4" material="wall_mat"/>
+        <geom name="h_w_1_3" type="box" size="0.55 0.05 0.4" pos="2.5 1.0 0.4" material="wall_mat"/>
+        <geom name="h_w_1_4" type="box" size="0.55 0.05 0.4" pos="4.5 1.0 0.4" material="wall_mat"/>
+
+        <!-- Row y = -1.0 -->
+        <geom name="h_w_m1_1" type="box" size="0.55 0.05 0.4" pos="-4.5 -1.0 0.4" material="wall_mat"/>
+        <geom name="h_w_m1_2" type="box" size="0.55 0.05 0.4" pos="-2.5 -1.0 0.4" material="wall_mat"/>
+        <geom name="h_w_m1_3" type="box" size="0.55 0.05 0.4" pos="1.5 -1.0 0.4" material="wall_mat"/>
+        <geom name="h_w_m1_4" type="box" size="0.55 0.05 0.4" pos="3.5 -1.0 0.4" material="wall_mat"/>
+
+        <!-- Row y = -2.0 -->
+        <geom name="h_w_m2_1" type="box" size="0.55 0.05 0.4" pos="-5.5 -2.0 0.4" material="wall_mat"/>
+        <geom name="h_w_m2_2" type="box" size="0.55 0.05 0.4" pos="-1.5 -2.0 0.4" material="wall_mat"/>
+        <geom name="h_w_m2_3" type="box" size="0.55 0.05 0.4" pos="0.5 -2.0 0.4" material="wall_mat"/>
+        <geom name="h_w_m2_4" type="box" size="0.55 0.05 0.4" pos="4.5 -2.0 0.4" material="wall_mat"/>
+
+        <!-- Row y = -3.0 -->
+        <geom name="h_w_m3_1" type="box" size="0.55 0.05 0.4" pos="-3.5 -3.0 0.4" material="wall_mat"/>
+        <geom name="h_w_m3_2" type="box" size="0.55 0.05 0.4" pos="-0.5 -3.0 0.4" material="wall_mat"/>
+        <geom name="h_w_m3_3" type="box" size="0.55 0.05 0.4" pos="2.5 -3.0 0.4" material="wall_mat"/>
+        <geom name="h_w_m3_4" type="box" size="0.55 0.05 0.4" pos="5.5 -3.0 0.4" material="wall_mat"/>
+
+        <!-- Row y = -4.0 -->
+        <geom name="h_w_m4_1" type="box" size="0.55 0.05 0.4" pos="-4.5 -4.0 0.4" material="wall_mat"/>
+        <geom name="h_w_m4_2" type="box" size="0.55 0.05 0.4" pos="-1.5 -4.0 0.4" material="wall_mat"/>
+        <geom name="h_w_m4_3" type="box" size="0.55 0.05 0.4" pos="1.5 -4.0 0.4" material="wall_mat"/>
+        <geom name="h_w_m4_4" type="box" size="0.55 0.05 0.4" pos="3.5 -4.0 0.4" material="wall_mat"/>
+
+        <!-- Row y = -5.0 -->
+        <geom name="h_w_m5_1" type="box" size="0.55 0.05 0.4" pos="-2.5 -5.0 0.4" material="wall_mat"/>
+        <geom name="h_w_m5_2" type="box" size="0.55 0.05 0.4" pos="-0.5 -5.0 0.4" material="wall_mat"/>
+        <geom name="h_w_m5_3" type="box" size="0.55 0.05 0.4" pos="2.5 -5.0 0.4" material="wall_mat"/>
+        <geom name="h_w_m5_4" type="box" size="0.55 0.05 0.4" pos="4.5 -5.0 0.4" material="wall_mat"/>
+
+        <!-- ==================================================== -->
+        <!-- 🧩 촘촘한 고밀도 내부 미로 파티션 (세로 벽) -->
+        <!-- ==================================================== -->
+        <!-- Col x = -5.0 -->
+        <geom name="v_w_m5_1" type="box" size="0.05 0.55 0.4" pos="-5.0 4.5 0.4" material="wall_mat"/>
+        <geom name="v_w_m5_2" type="box" size="0.05 0.55 0.4" pos="-5.0 1.5 0.4" material="wall_mat"/>
+        <geom name="v_w_m5_3" type="box" size="0.05 0.55 0.4" pos="-5.0 -2.5 0.4" material="wall_mat"/>
+        <geom name="v_w_m5_4" type="box" size="0.05 0.55 0.4" pos="-5.0 -4.5 0.4" material="wall_mat"/>
+
+        <!-- Col x = -4.0 -->
+        <geom name="v_w_m4_1" type="box" size="0.05 0.55 0.4" pos="-4.0 3.5 0.4" material="wall_mat"/>
+        <geom name="v_w_m4_2" type="box" size="0.05 0.55 0.4" pos="-4.0 0.5 0.4" material="wall_mat"/>
+        <geom name="v_w_m4_3" type="box" size="0.05 0.55 0.4" pos="-4.0 -1.5 0.4" material="wall_mat"/>
+        <geom name="v_w_m4_4" type="box" size="0.05 0.55 0.4" pos="-4.0 -3.5 0.4" material="wall_mat"/>
+
+        <!-- Col x = -3.0 -->
+        <geom name="v_w_m3_1" type="box" size="0.05 0.55 0.4" pos="-3.0 4.5 0.4" material="wall_mat"/>
+        <geom name="v_w_m3_2" type="box" size="0.05 0.55 0.4" pos="-3.0 2.5 0.4" material="wall_mat"/>
+        <geom name="v_w_m3_3" type="box" size="0.05 0.55 0.4" pos="-3.0 -0.5 0.4" material="wall_mat"/>
+        <geom name="v_w_m3_4" type="box" size="0.05 0.55 0.4" pos="-3.0 -4.5 0.4" material="wall_mat"/>
+
+        <!-- Col x = -2.0 -->
+        <geom name="v_w_m2_1" type="box" size="0.05 0.55 0.4" pos="-2.0 3.5 0.4" material="wall_mat"/>
+        <geom name="v_w_m2_2" type="box" size="0.05 0.55 0.4" pos="-2.0 1.5 0.4" material="wall_mat"/>
+        <geom name="v_w_m2_3" type="box" size="0.05 0.55 0.4" pos="-2.0 -2.5 0.4" material="wall_mat"/>
+        <geom name="v_w_m2_4" type="box" size="0.05 0.55 0.4" pos="-2.0 -3.5 0.4" material="wall_mat"/>
+
+        <!-- Col x = -1.0 -->
+        <geom name="v_w_m1_1" type="box" size="0.05 0.55 0.4" pos="-1.0 4.5 0.4" material="wall_mat"/>
+        <geom name="v_w_m1_2" type="box" size="0.05 0.55 0.4" pos="-1.0 2.5 0.4" material="wall_mat"/>
+        <geom name="v_w_m1_3" type="box" size="0.05 0.55 0.4" pos="-1.0 -1.5 0.4" material="wall_mat"/>
+        <geom name="v_w_m1_4" type="box" size="0.05 0.55 0.4" pos="-1.0 -4.5 0.4" material="wall_mat"/>
+
+        <!-- Col x = 1.0 -->
+        <geom name="v_w_1_1" type="box" size="0.05 0.55 0.4" pos="1.0 3.5 0.4" material="wall_mat"/>
+        <geom name="v_w_1_2" type="box" size="0.05 0.55 0.4" pos="1.0 1.5 0.4" material="wall_mat"/>
+        <geom name="v_w_1_3" type="box" size="0.05 0.55 0.4" pos="1.0 -2.5 0.4" material="wall_mat"/>
+        <geom name="v_w_1_4" type="box" size="0.05 0.55 0.4" pos="1.0 -4.5 0.4" material="wall_mat"/>
+
+        <!-- Col x = 2.0 -->
+        <geom name="v_w_2_1" type="box" size="0.05 0.55 0.4" pos="2.0 4.5 0.4" material="wall_mat"/>
+        <geom name="v_w_2_2" type="box" size="0.05 0.55 0.4" pos="2.0 2.5 0.4" material="wall_mat"/>
+        <geom name="v_w_2_3" type="box" size="0.05 0.55 0.4" pos="2.0 -0.5 0.4" material="wall_mat"/>
+        <geom name="v_w_2_4" type="box" size="0.05 0.55 0.4" pos="2.0 -3.5 0.4" material="wall_mat"/>
+
+        <!-- Col x = 3.0 -->
+        <geom name="v_w_3_1" type="box" size="0.05 0.55 0.4" pos="3.0 3.5 0.4" material="wall_mat"/>
+        <geom name="v_w_3_2" type="box" size="0.05 0.55 0.4" pos="3.0 0.5 0.4" material="wall_mat"/>
+        <geom name="v_w_3_3" type="box" size="0.05 0.55 0.4" pos="3.0 -1.5 0.4" material="wall_mat"/>
+        <geom name="v_w_3_4" type="box" size="0.05 0.55 0.4" pos="3.0 -4.5 0.4" material="wall_mat"/>
+
+        <!-- Col x = 4.0 -->
+        <geom name="v_w_4_1" type="box" size="0.05 0.55 0.4" pos="4.0 4.5 0.4" material="wall_mat"/>
+        <geom name="v_w_4_2" type="box" size="0.05 0.55 0.4" pos="4.0 1.5 0.4" material="wall_mat"/>
+        <geom name="v_w_4_3" type="box" size="0.05 0.55 0.4" pos="4.0 -2.5 0.4" material="wall_mat"/>
+        <geom name="v_w_4_4" type="box" size="0.05 0.55 0.4" pos="4.0 -3.5 0.4" material="wall_mat"/>
+
+        <!-- Col x = 5.0 -->
+        <geom name="v_w_5_1" type="box" size="0.05 0.55 0.4" pos="5.0 2.5 0.4" material="wall_mat"/>
+        <geom name="v_w_5_2" type="box" size="0.05 0.55 0.4" pos="5.0 3.5 0.4" material="wall_mat"/>
+        <geom name="v_w_5_3" type="box" size="0.05 0.55 0.4" pos="5.0 -0.5 0.4" material="wall_mat"/>
+        <geom name="v_w_5_4" type="box" size="0.05 0.55 0.4" pos="5.0 -4.5 0.4" material="wall_mat"/>
+
+        <!-- ==================================================== -->
+        <!-- 📍 센서 랜드마크용 기둥 (막다른 길 및 구석 배치) -->
+        <!-- ==================================================== -->
+        <geom name="pillar_1" type="box" size="0.2 0.2 0.4" pos="-3.5 2.5 0.4" material="pillar_mat"/>
+        <geom name="pillar_2" type="cylinder" size="0.2 0.4" pos="3.5 -2.5 0.4" material="pillar_mat"/>
+        <geom name="pillar_3" type="box" size="0.25 0.25 0.4" pos="-2.5 -4.5 0.4" material="pillar_mat"/>
+        <geom name="pillar_4" type="cylinder" size="0.25 0.4" pos="4.5 3.5 0.4" material="pillar_mat"/>
+    </worldbody>
+
+    <!-- 바퀴 및 기본 지면 마찰력 설정 -->
+    <contact>
+        <exclude body1="robot_body" body2="l_wheel"/>
+        <exclude body1="robot_body" body2="r_wheel"/>
+        <pair geom1="floor" geom2="l_wheel_geom" friction="0.8 0.8 0.07 0.001 0.001"/>
+        <pair geom1="floor" geom2="r_wheel_geom" friction="0.8 0.8 0.07 0.001 0.001"/>
+    </contact>
+</mujoco>
