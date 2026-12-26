@@ -982,14 +982,120 @@ Estimator package는 `src/estimation/`을 canonical location으로 유지하십�
 
 ---
 
-## Final Note
+# 23. MuJoCo–MPPI Integration Bridge
 
-이 repository에서 가장 중요한 것은 특정 neural network architecture 하나가 아니라 다음 세 가지입니다.
+State Estimation 팀과 High-level Control 팀의 통합 테스트를 위해 기존 MuJoCo + LQR simulation에 실시간 상태 발행 및 속도 명령 수신 기능을 추가하였습니다.
+
+기존 `RobotLqr`의 gain 및 motor control logic은 변경하지 않고, 기존 collector의 kinematics / pseudo sensor 함수를 재사용합니다. High-level은 motor torque를 직접 결정하지 않고 목표 선속도와 Yaw 각속도를 Low-level에 전달합니다.
 
 ```text
-1. 정확한 state / sensor / control convention
-2. leakage 없는 train-validation-test methodology
-3. nominal model mismatch가 estimator 성능에 미치는 영향을 재현 가능하게 검증하는 pipeline
+MuJoCo model + RobotLqr
+        │
+        ▼
+get_kinematics / make_sensor_measurements
+        │
+        ▼
+run_mppi_lqr.py
+        │ Robot State (UDP 15001)
+        ▼
+state_mppi_bridge.py ◄─────► High-level / MPPI client
+        ▲                         │
+        └── v_cmd, omega_cmd ──────┘ (UDP 15002)
 ```
 
-새로운 model이나 sensor를 추가할 때도 이 세 원칙을 먼저 유지한 뒤 성능 비교를 진행하십시오.
+현재 implementation은 simulation 및 interface 개발을 위한 Ground Truth 기반 bridge입니다. UKF / CNN의 실시간 추정 결과를 사용하지 않으며, autonomous navigation algorithm 자체를 구현한 것은 아닙니다.
+
+Interface design의 기준 문서는 repository root의 [Perception_MPPI_Interface_v1.0_KR.md](Perception_MPPI_Interface_v1.0_KR.md)입니다. 그 문서에서 확정되지 않은 State message schema 및 IPC 방식은 초기 통합 테스트를 위한 제안 규격으로 구현하였습니다.
+
+## 23.1 Added Scripts
+
+| File | Responsibility |
+|---|---|
+| `scripts/run_mppi_lqr.py` | 기존 LQR simulation 실행, keyboard control, sensor / state 출력, 외부 command 반영 |
+| `scripts/state_mppi_bridge.py` | UDP/JSON 통신, State packet 발행, Command 수신 및 validation |
+| `scripts/mppi_client.py` | State packet 수신 및 일정한 속도 명령을 보내는 High-level test client |
+
+`src/simulation/robot_lqr.py`, `scripts/run_headless_lqr.py`, `scripts/collect_ukf_slip_dataset.py`는 기존 implementation을 재사용합니다.
+
+---
+
+# 24. Running the Integration Test
+
+모든 실행 명령은 repository root에서 실행합니다. Python 3.12 및 MuJoCo 3.4.0 조합을 권장합니다.
+
+## 24.1 Windows Setup
+
+PowerShell에서 `uv`를 사용하는 경우:
+
+```powershell
+uv python install 3.12
+uv venv --python 3.12
+uv pip install --python .venv\Scripts\python.exe mujoco==3.4.0 numpy==2.2.6 scipy==1.15.3 pandas==2.3.1 matplotlib==3.10.5
+```
+
+위 package는 simulation / bridge 실행용입니다. 전체 estimator 및 CNN 연구 workflow에 필요한 package는 Section 3과 `requirements.txt`를 참고하십시오.
+
+설치 확인:
+
+```powershell
+.\.venv\Scripts\python.exe -c "import mujoco, numpy, scipy; print('OK')"
+```
+
+VSCode에서 Python interpreter를 `.venv\Scripts\python.exe`로 선택합니다. 이후 예시의 `python`은 가상환경의 Python을 사용한다는 의미이며, PowerShell에서는 가상환경을 활성화하거나 `.\.venv\Scripts\python.exe`로 대체할 수 있습니다.
+
+## 24.2 Keyboard Control
+
+```bash
+python scripts/run_mppi_lqr.py
+```
+
+| Key | Action |
+|---|---|
+| W / Up | Forward |
+| S / Down | Backward |
+| A / Left | Turn left |
+| D / Right | Turn right |
+| Space | Set target velocity to zero |
+| Q / Esc | Exit |
+
+Keyboard input은 Windows terminal의 `msvcrt`를 사용합니다. Simulation viewer가 아닌 terminal에 focus를 두어야 합니다.
+
+기본 목표 속도는 0.05 m/s, 기본 목표 각속도는 0.4 rad/s입니다. `--speed`, `--turn-rate`로 변경할 수 있으며 keyboard command는 다음 입력까지 유지됩니다. Keyboard mode의 속도는 UDP command 제한과 별도로 동작합니다.
+
+## 24.3 High-level Command Mode
+
+Terminal 1 — MuJoCo + LQR:
+
+```bash
+python scripts/run_mppi_lqr.py --auto
+```
+
+Terminal 2 — High-level test client:
+
+```bash
+python scripts/mppi_client.py --v 0.05 --omega 0.2
+```
+
+개별 동작 확인:
+
+```bash
+python scripts/mppi_client.py
+python scripts/mppi_client.py --v 0.05
+python scripts/mppi_client.py --v -0.05
+python scripts/mppi_client.py --omega 0.4
+python scripts/mppi_client.py --omega -0.4
+python scripts/mppi_client.py --v 0.03 --omega 0.2
+```
+
+한 번에 하나의 client를 실행합니다. `--auto` 모드에서는 외부 command를 사용하며 keyboard의 주행 command는 적용되지 않습니다.
+
+Linux 등 GUI 없는 환경에서 smoke test:
+
+```bash
+python scripts/run_mppi_lqr.py --auto --no-viewer --duration 5
+```
+
+`--duration`은 simulation time 기준 실행 시간이며 기본값 0은 시간 제한이 없음을 의미합니다. `--print-hz`는 terminal 출력 주기를 설정합니다 (기본값 5 Hz). 종료는 Ctrl+C 또는 viewer 종료를 사용합니다.
+
+---
+
