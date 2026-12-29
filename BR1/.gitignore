@@ -31,3 +31,4 @@ log/
 .idea/
 *.tmp
 !examples/costmap_sample/local_grid_costmap.npz
+/tracks_stage2.json

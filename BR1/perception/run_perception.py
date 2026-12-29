@@ -41,7 +41,11 @@ class Pipeline:
         s=self.grid.snapshot(stamp,self.seq); s.update(header(stamp,self.seq,False,self.epoch)); s['dynamic_id']=np.full((N,N),-1,np.int32)
         t=dict(header(stamp,self.seq,False,self.epoch),obstacles=tracks)
         h=dict(header(stamp,self.seq,False,self.epoch),lidar_valid=lidar_stamp is not None,depth_valid=depth_stamp is not None,pose_transform_valid=True,tracking_valid=False,lidar_last_measurement_ns=lidar_stamp,depth_last_measurement_ns=depth_stamp,error_code=2,simulation=False)
-        s.update(zip(("robot_x","robot_y","robot_yaw","robot_roll","robot_pitch"),map(float,pose)))
+        s["robot_x"] = float(pose[0])
+        s["robot_y"] = float(pose[1])
+        s["robot_yaw"] = float(pose[2])
+        s["robot_roll"] = float(pose[3])
+        s["robot_pitch"] = float(pose[4])
         validate(s,t,h,stamp); return s,t,h
 
 def main():

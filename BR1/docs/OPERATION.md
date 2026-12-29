@@ -15,9 +15,11 @@ Jetson에서 `br1_dashboard.py`를 실행하고 노트북 브라우저에서 로
 > 주행 중에는 **키를 떼어도 계속 움직입니다.** Space 또는 Esc로 주행 입력을 해제합니다. STM32의 밸런싱은 계속됩니다. RealSense는 중앙 거리만 표시하며 장애물을 감지해 자동으로 멈추지 않습니다.
 
 <a id="connect"></a>
+> 융합 서버와 함께 사용할 때는 [실물 실행 순서](LIVE.md)에 따라 대시보드에 `--no-camera`를 추가한다.
+
 ## 1. 노트북에서 Jetson 접속
 
-아래 예시는 Windows 저장소의 프로젝트 폴더가 `C:\estimation_planning_bridge\BR1` 또는 `C:\BR1`, Jetson의 실행 폴더가 `~/BR1_MPPI`인 환경을 기준으로 합니다. Jetson에 프로그램이 없다면 먼저 [최초 설치](#setup)를 진행합니다.
+아래 예시는 Windows 저장소의 프로젝트 폴더가 `C:\estimation_planning_bridge\BR1`, Jetson의 실행 폴더가 `~/BR1_MPPI`인 환경을 기준으로 합니다. Jetson에 프로그램이 없다면 먼저 [최초 설치](#setup)를 진행합니다.
 
 **Windows PowerShell**에서 노트북과 Jetson이 같은 네트워크에 연결되어 있는지 확인한 뒤 실행합니다. IP가 바뀌었다면 첫 줄을 수정합니다.
 
@@ -180,10 +182,10 @@ ls -lht ~/BR1_MPPI/runs/wasd_*.csv | head
 
 **Windows PowerShell에서 로그 폴더 복사**
 
-아래는 노트북에 `C:\BR1` 폴더가 있을 때의 예시입니다. 실험 로그는 Git 저장소 밖에 보관합니다.
+아래는 노트북에 `C:\BR1_logs` 폴더가 있을 때의 예시입니다. 실험 로그는 Git 저장소 밖에 보관합니다.
 
 ```powershell
-scp -r pandora@JETSON_HOST:~/BR1_MPPI/runs C:\BR1\
+scp -r pandora@JETSON_HOST:~/BR1_MPPI/runs C:\BR1_logs\
 ```
 
 <a id="setup"></a>

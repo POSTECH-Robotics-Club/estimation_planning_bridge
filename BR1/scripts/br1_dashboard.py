@@ -88,7 +88,11 @@ class Depth:
 
 
 @contextmanager
-def camera():
+def camera(enabled=True):
+    if not enabled:
+        print("Dashboard camera disabled", flush=True)
+        yield Depth()
+        return
     depth = Depth()
     proc = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--camera-worker"],
                             stdout=subprocess.PIPE, text=True, start_new_session=True)
@@ -572,6 +576,11 @@ def main():
         "--drive", action="store_true", help="allow WASD after explicit browser enable"
     )
     p.add_argument("--serial", default="/dev/ttyACM0")
+    p.add_argument(
+        "--no-camera",
+        action="store_true",
+        help="disable Dashboard RealSense worker"
+    )
     a = p.parse_args()
     token = secrets.token_urlsafe(24)
     path = Path(__file__).resolve().parents[1] / "runs" / f"wasd_{time.time_ns()}.csv"
@@ -582,7 +591,7 @@ def main():
 
     for sig in (signal.SIGHUP, signal.SIGTERM):
         signal.signal(sig, finish)
-    with camera() as depth:
+    with camera(enabled=not a.no_camera) as depth:
         panel = Panel(a.drive, depth)
         with closing(Bridge()) as bridge, server(panel, token) as web, serial.Serial(
             a.serial, DEFAULT_BAUD, timeout=0.003, write_timeout=0.018, exclusive=True

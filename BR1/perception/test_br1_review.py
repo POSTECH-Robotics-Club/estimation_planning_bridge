@@ -35,4 +35,9 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(len(self.h.path),1)
 
     def test_radius(self):
-        self.assertEqual(local(self.a)[100,[150,137,136,131,130]].tolist(),[4,3,2,2,0])
+        from costmap import COLLISION_RADIUS, INFLATION_RADIUS
+        line=local(self.a)[100,:151][::-1]
+        for i, value in enumerate(line):
+            d=max(0, i*.02-.02/np.sqrt(2))
+            expected=4 if i==0 else 3 if d<=COLLISION_RADIUS else 2 if d<=INFLATION_RADIUS else 0
+            self.assertEqual(value,expected)

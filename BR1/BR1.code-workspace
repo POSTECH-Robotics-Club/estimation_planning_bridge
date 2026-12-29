@@ -1,0 +1,58 @@
+{
+  "folders": [
+    {
+      "path": "."
+    }
+  ],
+  "settings": {
+    "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
+    "python.terminal.activateEnvironment": false,
+    "git.openRepositoryInParentFolders": "always",
+    "files.exclude": {
+      "**/__pycache__": true
+    }
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "BR1: Map demo",
+        "type": "process",
+        "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+        "args": [
+          "perception/costmap_dashboard.py",
+          "--demo"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "BR1: Offline tests",
+        "type": "process",
+        "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+        "args": [
+          "tools/verify.py"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "BR1: Generate PNG",
+        "type": "process",
+        "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+        "args": [
+          "perception/br1_map_review.py",
+          "--demo"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": []
+      }
+    ]
+  }
+}
