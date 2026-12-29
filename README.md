@@ -22,7 +22,7 @@ Jetson에서 `br1_dashboard.py`를 실행하고 노트북 브라우저에서 로
 **Windows PowerShell**에서 노트북과 Jetson이 같은 네트워크에 연결되어 있는지 확인한 뒤 실행합니다. IP가 바뀌었다면 첫 줄을 수정합니다.
 
 ```powershell
-$JetsonIP = "172.27.58.43"
+$JetsonIP = "JetsonIp"
 ssh -o ExitOnForwardFailure=yes -L 127.0.0.1:8765:127.0.0.1:8765 pandora@$JetsonIP
 ```
 
@@ -94,7 +94,7 @@ python3 scripts/br1_dashboard.py --drive
 
 ```powershell
 Set-Location C:\estimation_planning_bridge
-scp .\BR1\scripts\br1_text.py pandora@172.27.58.43:~/BR1_MPPI/scripts/
+scp .\BR1\scripts\br1_text.py pandora@"JetsonIp":~/BR1_MPPI/scripts/
 ```
 
 ### 4.2 브라우저 없이 단독 측정
@@ -102,7 +102,7 @@ scp .\BR1\scripts\br1_text.py pandora@172.27.58.43:~/BR1_MPPI/scripts/
 대시보드 등 STM32 시리얼 포트를 읽는 프로그램이 종료된 상태에서 사용합니다. **Windows PowerShell**에서는 포트 포워딩 없이 SSH로 접속합니다.
 
 ```powershell
-ssh pandora@172.27.58.43
+ssh pandora@"JetsonIp"
 ```
 
 **Jetson 터미널**에서 실행합니다.
@@ -117,7 +117,7 @@ STM32와 RealSense에서 직접 읽어 화면을 갱신합니다. 단독 실행 
 ### 4.3 대시보드와 동시에 측정
 
 1. 첫 번째 터미널에서 2장 또는 3장에 따라 대시보드를 실행합니다.
-2. 두 번째 Windows PowerShell에서 `ssh pandora@172.27.58.43`으로 접속합니다. 두 번째 연결에는 `-L` 옵션이 필요하지 않습니다.
+2. 두 번째 Windows PowerShell에서 `ssh pandora@"JetsonIp"`으로 접속합니다. 두 번째 연결에는 `-L` 옵션이 필요하지 않습니다.
 3. 두 번째 **Jetson 터미널**에서 아래 명령을 실행합니다.
 
 ```bash
@@ -183,7 +183,7 @@ ls -lht ~/BR1_MPPI/runs/wasd_*.csv | head
 아래는 노트북에 `C:\BR1` 폴더가 있을 때의 예시입니다. 실험 로그는 Git 저장소 밖에 보관합니다.
 
 ```powershell
-scp -r pandora@172.27.58.43:~/BR1_MPPI/runs C:\BR1\
+scp -r pandora@"JetsonIp":~/BR1_MPPI/runs C:\BR1\
 ```
 
 <a id="setup"></a>
@@ -195,8 +195,8 @@ Jetson에 프로그램과 모듈이 이미 설치되어 있다면 생략합니�
 
 ```powershell
 Set-Location C:\estimation_planning_bridge\BR1
-ssh pandora@172.27.58.43 "mkdir -p ~/BR1_MPPI"
-scp -r .\scripts pandora@172.27.58.43:~/BR1_MPPI/
+ssh pandora@"JetsonIp" "mkdir -p ~/BR1_MPPI"
+scp -r .\scripts pandora@"JetsonIp":~/BR1_MPPI/
 ```
 
 [1단계](#connect)로 접속한 뒤 **Jetson 터미널**에서 확인합니다.
