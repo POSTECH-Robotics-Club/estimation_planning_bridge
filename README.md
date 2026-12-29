@@ -317,29 +317,3 @@ python -m unittest discover -s BR1_LIDAR_MAPPING
 ```
 
 전체 PC 시뮬레이션은 requirements.txt를 사용한다. Jetson의 ROS2, 카메라 SDK, STM32 펌웨어는 별도 환경이다. 팀 실측 team_data.zip은 공개본에서 제외했다. 재생 시 별도로 제공받아야 한다.
-
-## GitHub에 올리기
-
-수집 후 생긴 repo 폴더만 대상으로 한다. 개인 주소, 팀 데이터, 소스 공개 권한, CAD 및 외부 의존성 라이선스를 검토한다. 기존 저장소를 별도 경로에 clone하고 새 브랜치에서 프로젝트를 반영한다. 기존 저장소에서 BR1 하위 폴더를 사용한다면 복사 대상도 그 하위 폴더로 지정한다.
-
-```powershell
-$src = (Get-Location).Path
-$dst = Join-Path $env:TEMP ("br1-review-" + (Get-Date -Format yyyyMMddHHmmss))
-git clone https://github.com/POSTECH-Robotics-Club/estimation_planning_bridge.git $dst
-if ($LASTEXITCODE -ne 0) { throw "clone failed" }
-Set-Location $dst
-git switch -c ("mapping-" + (Get-Date -Format yyyyMMddHHmmss))
-if ($LASTEXITCODE -ne 0) { throw "branch failed" }
-robocopy $src $dst /E /XD .git .venv .venv_perception runs logs __pycache__
-if ($LASTEXITCODE -ge 8) { throw "copy failed" }
-git add -A
-git diff --cached --stat
-git diff --cached
-```
-
-변경 내역을 검토한 뒤 별도로 실행한다. 위 복사는 저장소에만 있는 파일을 삭제하지 않는다.
-
-```powershell
-git commit -m "BR1 state estimation and global mapping checkpoint"
-git push -u origin HEAD
-```
