@@ -1,0 +1,19 @@
+# Offline BR1 / Perception-MPPI v1.0 initial simulation settings.
+grid:
+  resolution: 0.02
+  width: 200
+  height: 200
+  free_timeout_ms: 1000
+  max_input_age_ms: 300
+costmap:
+  robot_length_m: 0.30
+  robot_width_m: 0.30
+  safety_margin_m: 0.05
+  inflation_radius_m: 0.50
+  decay_per_m: 8.0
+simulation:
+  update_hz: 10
+  scan_rays: 720
+  scan_range_m: 2.8
+  linear_speed_m_s: 0.06
+  angular_speed_rad_s: 0.45

@@ -1,0 +1,63 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BR1 LiDAR 보정 · 코스트맵</title>
+<style>
+:root{color-scheme:dark;font:15px system-ui,sans-serif;background:#0e1720;color:#e3edf3}*{box-sizing:border-box}body{margin:0 auto;max-width:1440px;padding:22px}header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}h1{font-size:25px;margin:0}h2{font-size:16px;margin:0 0 10px}.tag{padding:8px 12px;border-radius:7px;background:#263c46;color:#8de5d9;font-weight:600}.bad{color:#ffaf9d;background:#492d2a}.notice{color:#a8bcc9;font-size:13px;margin:12px 0}.metrics{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:15px 0}.metric,.panel{border:1px solid #243848;background:#152431;border-radius:12px;padding:14px}.metric span{display:block;color:#a8bdcc;font-size:12px}.metric strong{display:block;font:600 23px ui-monospace,monospace;margin-top:6px}.panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.panel canvas{display:block;width:100%;aspect-ratio:1.25;background:#101b25;border-radius:7px}.legend{display:flex;gap:16px;flex-wrap:wrap;color:#bccee0;font-size:12px;margin:10px 0 0}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}.mapnote{font-size:13px;color:#a8bdcc;margin:8px 0}.mapselect{color:#e3edf3;background:#203544;border:1px solid #456277;padding:5px 8px;border-radius:5px;margin-bottom:8px}.foot{margin-top:15px;color:#9eb4c3;font-size:12px} @media(max-width:700px){.panels{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}}
+</style></head><body>
+<header><h1>BR1 LiDAR 보정 · 코스트맵</h1><div id="status" class="tag">대기 중</div></header>
+<p class="notice" id="detail">데이터 수신 대기 · 진단용 로컬 지도 / 주행 명령 없음</p>
+<div class="metrics">
+<div class="metric"><span>Pitch · °</span><strong id="pitch">—</strong></div>
+<div class="metric"><span>Roll · °</span><strong id="roll">—</strong></div>
+<div class="metric"><span>장애물 포인트</span><strong id="count">—</strong></div>
+<div class="metric"><span>최근접 장애물 · m</span><strong id="nearest">—</strong></div>
+<div class="metric"><span>최근접 방향 · °</span><strong id="bearing">—</strong></div>
+<div class="metric"><span>점유 셀</span><strong id="cells">—</strong></div></div>
+<div class="panels">
+<section class="panel"><h2>1. 보정 전 · 좌표 비교</h2><label for="raw_frame" class="mapnote">표시 좌표 </label><select id="raw_frame" class="mapselect"><option value="sensor">LiDAR 원본 (방향 미보정)</option><option value="body">로봇 기준 (방향 보정, 기울기 미보정)</option></select><canvas id="raw"></canvas><div class="legend"><span><i style="background:#72b7fa"></i>원시 스캔</span></div></section>
+<section class="panel"><h2>2. 기울기 보정 후 · 지면 투영</h2><canvas id="correct"></canvas><div class="legend"><span><i style="background:#61e4bc"></i>장애물 높이 범위</span><span><i style="background:#8797a7"></i>범위 밖 (지면 포함)</span></div></section>
+<section class="panel"><h2>3. 점유 격자 · <span id="cellsize">2 cm</span> 해상도</h2><canvas id="occ"></canvas><div class="legend"><span><i style="background:#ecf1f4"></i>관측 장애물</span><span><i style="background:#31404e"></i>미확인 영역</span></div></section>
+<section class="panel"><h2>4. 장애물 + 코스트맵 인플레이션</h2><canvas id="cost"></canvas><div class="legend"><span><i style="background:#ff565f"></i>충돌 반경</span><span><i style="background:#f7bc52"></i>거리 기반 비용</span><span><i style="background:#31404e"></i>미확인</span></div></section></div>
+<p class="mapnote" id="scaleinfo">계산 셀 0.02 m × 0.02 m · 주요 격자 0.5 m · 보조 격자 0.1 m</p><p class="foot">로봇 좌표: +X 정면 · +Y 왼쪽 · 청록색 사각형 = 로봇 본체 · 원 표시 = 최근접 장애물. 원본 센서 좌표는 로봇 방향과 다를 수 있습니다. 단일 높이 LiDAR는 비관측 영역을 자유공간으로 확정하지 않습니다. 운행 중 위치·요각 보정 및 지면 경사 추정은 별도 검증이 필요합니다.</p>
+<script>
+const el=id=>document.getElementById(id);let last=null;
+const fmt=(a,d=2)=>a===null||a===undefined?'—':Number(a).toFixed(d);
+function setup(id,f){
+ const cv=el(id), w=cv.clientWidth, h=cv.clientHeight,dpr=window.devicePixelRatio||1;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);const c=cv.getContext('2d');c.scale(dpr,dpr);
+ const s=Math.min(w-100,h-76)/Math.max(f.width*f.resolution,f.height*f.resolution),cx=w/2,cy=h/2;
+ // x forward is up on screen; y left is left on screen.
+ const xy=(x,y)=>[cx-y*s,cy-x*s];
+ c.fillStyle='#101b25';c.fillRect(0,0,w,h);
+ return {c,w,h,s,cx,cy,xy};
+}
+function axes(p,f,sensor=false){let {c,xy,w,h,s}=p;
+ let xm=f.width*f.resolution/2,ym=f.height*f.resolution/2;
+ c.font='11px system-ui';c.lineWidth=1;
+ for(let k=Math.ceil(-xm*10);k<=Math.floor(xm*10);k++){let v=k/10,a=xy(v,-ym),b=xy(v,ym);c.strokeStyle=k%5===0?'#778b9b88':'#778b9b22';c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();if(k%5===0){c.fillStyle='#c2d3df';c.textAlign='right';c.fillText(v.toFixed(1),b[0]-5,b[1]+4);}}
+ for(let k=Math.ceil(-ym*10);k<=Math.floor(ym*10);k++){let v=k/10,a=xy(-xm,v),b=xy(xm,v);c.strokeStyle=k%5===0?'#778b9b88':'#778b9b22';c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();if(k%5===0){c.fillStyle='#c2d3df';c.textAlign='center';c.fillText(v.toFixed(1),a[0],a[1]+14);}}
+ let a=xy(0,0),L=f.robot_length*s,W=f.robot_width*s;c.strokeStyle='#70e5ed';c.lineWidth=2;if(!sensor)c.strokeRect(a[0]-W/2,a[1]-L/2,W,L);c.beginPath();let tip=a[1]-(sensor?16:L/2+8);c.moveTo(a[0],a[1]);c.lineTo(a[0],tip);c.lineTo(a[0]-4,tip+5);c.moveTo(a[0],tip);c.lineTo(a[0]+4,tip+5);c.stroke();
+ c.fillStyle='#c2d3df';c.textAlign='center';c.fillText(sensor?'센서 +X (m)':'↑ +X 정면 (m)',w/2,13);c.fillText(sensor?'센서 +Y / -Y (m)':'+Y 왼쪽 / -Y 오른쪽 (m)',w/2,h-5);
+ // Explicit distance scale, independent of canvas dimensions.
+ let right=w-12,by=h-22,left=right-s*.5;
+ c.strokeStyle='#e1f0f1';c.lineWidth=2;c.beginPath();c.moveTo(left,by-4);c.lineTo(left,by);c.lineTo(right,by);c.lineTo(right,by-4);c.stroke();c.fillText('0.5 m',(left+right)/2,by-6);
+}
+function dots(id,f,points,colors,sensor=false){let p=setup(id,f),{c,xy}=p;axes(p,f,sensor);for(let i=0;i<points.length;i++){let [x,y]=points[i];if(x<f.origin_x||y<f.origin_y||x>=f.origin_x+f.width*f.resolution||y>=f.origin_y+f.height*f.resolution)continue; c.fillStyle=colors(points[i]);let a=xy(x,y);c.fillRect(a[0]-1.4,a[1]-1.4,2.8,2.8);}}
+function nearestMarker(p,f){if(!f.valid||!f.nearest_xy)return;let [x,y]=f.nearest_xy;if(x<f.origin_x||y<f.origin_y||x>=f.origin_x+f.width*f.resolution||y>=f.origin_y+f.height*f.resolution)return;let [a,b]=p.xy(x,y);p.c.strokeStyle='#fff6cf';p.c.lineWidth=2;p.c.beginPath();p.c.arc(a,b,6,0,Math.PI*2);p.c.stroke();}
+function grid(id,f,overlay){const p=setup(id,f),{c,s,xy}=p,occ=atob(f.occupancy),cost=atob(f.obstacle_cost),r=f.resolution;
+ const cv=document.createElement('canvas');cv.width=f.height;cv.height=f.width;let ctx=cv.getContext('2d'),img=ctx.createImageData(cv.width,cv.height);
+ for(let j=0;j<f.height;j++)for(let i=0;i<f.width;i++){const k=j*f.width+i,a=((f.width-1-i)*f.height+(f.height-1-j))*4,v=cost.charCodeAt(k);let col=[49,64,78];
+ if(overlay&&v>0){col=v===254?[255,86,95]:[247,Math.round(200-v*.35),70];}
+ if(occ.charCodeAt(k)===100)col=[236,241,244];img.data.set([...col,255],a);}
+ ctx.putImageData(img,0,0);let top=xy(f.origin_x+f.width*r,f.origin_y+f.height*r);c.imageSmoothingEnabled=false;c.drawImage(cv,...top,f.height*r*s,f.width*r*s);axes(p,f);nearestMarker(p,f);}
+function render(f){last=f;el('status').textContent=(f.valid?'지도 생성 · ':'유효하지 않음 · ')+({demo:'가상 장애물',replay:'실측 기록 재생',live:'실시간'}[f.source]);el('status').className='tag'+(f.valid?'':' bad');
+ el('detail').textContent=f.reason+' · '+f.attitude_source+' · frame '+f.sequence+' · 진단용 로컬 지도 (MPPI 주행 승인 아님)';
+ el('detail').textContent+=' · yaw '+fmt(f.yaw_deg,0)+'° · 충돌 '+fmt(f.collision_radius,3)+' m · inflation '+fmt(f.inflation_radius)+' m';
+ el('pitch').textContent=fmt(f.pitch_deg);el('roll').textContent=fmt(f.roll_deg);el('count').textContent=f.obstacle_count;el('nearest').textContent=fmt(f.nearest_m,3);el('cells').textContent=f.occupied_count;el('bearing').textContent=fmt(f.nearest_bearing_deg,1);
+ el('cellsize').textContent=fmt(f.resolution*100,0)+' cm';el('scaleinfo').textContent='계산 셀 '+fmt(f.resolution,2)+' m × '+fmt(f.resolution,2)+' m · 주요 격자 0.5 m · 보조 격자 0.1 m · 로봇 '+fmt(f.robot_length*100,0)+' × '+fmt(f.robot_width*100,0)+' cm · 충돌 '+fmt(f.collision_radius,3)+' m · 인플레이션 '+fmt(f.inflation_radius,2)+' m';
+ const sensor=el('raw_frame').value==='sensor';dots('raw',f,sensor?f.sensor_xy:f.raw_xy,()=> '#72b7fa',sensor);
+ // Overlay only the classified points, including custom height thresholds.
+ let p=setup('correct',f);axes(p,f);for(let q of f.corrected_xyz){let [x,y]=q;if(x<f.origin_x||y<f.origin_y||x>=f.origin_x+f.width*f.resolution||y>=f.origin_y+f.height*f.resolution)continue;let a=p.xy(x,y);p.c.fillStyle='#8797a7';p.c.fillRect(a[0]-1,a[1]-1,2,2)}
+ for(let [x,y] of f.obstacle_xy){if(x<f.origin_x||y<f.origin_y||x>=f.origin_x+f.width*f.resolution||y>=f.origin_y+f.height*f.resolution)continue;let a=p.xy(x,y);p.c.fillStyle='#61e4bc';p.c.fillRect(a[0]-1.5,a[1]-1.5,3,3)}
+ nearestMarker(p,f);grid('occ',f,false);grid('cost',f,true);
+}
+async function poll(){try{let r=await fetch('/api/frame',{cache:'no-store',signal:AbortSignal.timeout(1500)});if(!r.ok)throw Error();render(await r.json());}catch(e){el('status').textContent='연결 끊김 · 이전 그림';el('status').className='tag bad';}finally{setTimeout(poll,200);}}
+el('raw_frame').addEventListener('change',()=>{if(last)render(last)});window.addEventListener('resize',()=>{if(last)render(last)});poll();
+</script></body></html>

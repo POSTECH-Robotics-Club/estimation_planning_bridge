@@ -1,0 +1,22 @@
+BR1 글로벌 매핑 정리
+
+1. ZIP을 C:\BR1 바깥에 푼다. BR1 폴더는 바로 검토할 수 있는 기본판이다.
+2. 압축을 푼 collect_br1.py가 보이는 위치에서 Windows PowerShell을 연다.
+3. PC와 Jetson을 함께 수집한다. SSH 계정과 호스트는 실제 값으로 바꾼다.
+   & C:\BR1\.venv\Scripts\python.exe .\collect_br1.py --pc C:\BR1 --jetson pandora@JETSON_HOST
+   PC만 수집할 때는 --jetson 이하를 생략한다. 가상 환경이 없으면 py -3.12로 실행해도 된다.
+4. Downloads\BR1_export_날짜_시간 폴더를 확인한다.
+   repo            GitHub용 소스
+   BR1_GitHub.zip  repo만 담은 ZIP
+   review.json     파일별 선택 출처와 원본 SHA256, 누락 파일 및 문법 오류
+   private         같은 경로의 다른 버전과 SDK 변경 내역. 업로드 금지
+5. Missing과 Syntax errors 및 private_only를 확인한다. SDK 패치는 공개본에서 제외한다.
+   repo\README.md에서 오프라인 테스트 및 GitHub 명령을 확인한다. docs\STATUS.md에 진행 상황이 있다.
+
+수집은 기본판 → PC → Jetson 순으로 동일 경로를 대체한다. 버전 병합이나 삭제 동기화는 하지 않는다.
+기본 README, .gitignore, docs의 기본 문서와 새 지도 검토 도구·시험은 기본판 우선이다.
+PC 단독 수집 시 robot_x가 없는 run_perception.py는 기본판을 쓴다. 다른 내용은 private에서 비교한다.
+허용한 소스·설정·문서·모델과 지정된 합성 예제만 복사한다. 40 MiB 초과 소스는 중단한다.
+실험 로그, 가상환경, .git, 백업, 링크, 숨김 파일(.gitignore 제외), 실행 환경은 포함하지 않는다.
+일부 키 형식은 격리하나 비밀번호·토큰·개인정보를 모두 판별하지 못한다. 공개 전 수동 검토가 필요하다.
+원본 PC와 Jetson 소스는 수정하지 않는다. GitHub 업로드도 자동 실행하지 않는다.
