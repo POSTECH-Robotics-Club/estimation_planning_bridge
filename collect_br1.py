@@ -13,7 +13,7 @@ def allowed(k):
            or x.startswith('.') or re.search('backup|secret|credential|password|private_key|_bak|[.]bak',x,re.I)
            for x in p.parts):
         return False
-    return p.suffix.lower() in ('.py','.pyi','.c','.h','.cpp','.hpp','.ino','.toml','.sh','.ps1','.bat','.cmd','.xml','.urdf','.xacro','.stl','.obj','.yaml','.yml','.md','.rst','.txt','.css','.html','.js','.json','.ini','.cfg','.launch','.msg','.srv','.cmake','.lock') or p.name in ('LICENSE','Makefile','Dockerfile') or (p.suffix=='.png' and p.parts[0] in ('docs','examples'))
+    return p.suffix.lower() in ('.code-workspace','.py','.pyi','.c','.h','.cpp','.hpp','.ino','.toml','.sh','.ps1','.bat','.cmd','.xml','.urdf','.xacro','.stl','.obj','.yaml','.yml','.md','.rst','.txt','.css','.html','.js','.json','.ini','.cfg','.launch','.msg','.srv','.cmake','.lock') or p.name in ('LICENSE','Makefile','Dockerfile') or (p.suffix=='.png' and p.parts[0] in ('docs','examples'))
 
 def collect(root):
     if not (root/'scripts').is_dir():
