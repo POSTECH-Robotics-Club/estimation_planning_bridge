@@ -20,8 +20,8 @@ ssh pandora@172.27.58.43
 ```bash
 source /opt/ros/humble/setup.bash
 source ~/ros2_br1_test/install/local_setup.bash
-ros2 run ydlidar_ros2_driver ydlidar_ros2_driver_node \
---ros-args --params-file "$HOME/BR1_MPPI/config/X4_dtr_on.yaml"
+
+ros2 run ydlidar_ros2_driver ydlidar_ros2_driver_node --ros-args --params-file "$HOME/BR1_MPPI/config/X4_dtr_on.yaml"
 ```
 
 정상 메시지: `[BR1] Starting motor before scan command`, `Lidar has started!`
@@ -39,7 +39,10 @@ WASD 제어 모드 (택일):
 
 ```bash
 cd ~/BR1_MPPI
+source /opt/ros/humble/setup.bash
+
 python3 -u scripts/br1_dashboard.py --drive
+
 ```
 
 수정된 Dashboard 기준으로 Depth Camera는 사용하지 않는다. IMU, Encoder, Odometry 및 STM32 상태를 CSV에 기록한다. 측정 전용 모드는 STM32 밸런싱을 해제하지 않는다.
@@ -49,13 +52,9 @@ python3 -u scripts/br1_dashboard.py --drive
 ## 5. Terminal 3 — Pose Publisher
 
 ```bash
-cd ~/BR1_MPPI
-source .venv_perception/bin/activate
 source /opt/ros/humble/setup.bash
-source ~/ros2_br1_test/install/local_setup.bash
-CSV="$(ls -t runs/wasd_*.csv | head -n 1)"
-echo "$CSV"
-python -u perception/csv_pose_adapter.py --csv "$CSV" --hz 100 | python -u perception/pose_publisher.py
+
+ros2 topic hz /br1/pose
 ```
 
 Terminal 2 재시작 시 Terminal 3도 재시작한다. CSV 경로가 Terminal 2 출력과 일치하는지 확인한다.
@@ -70,8 +69,10 @@ cd ~/BR1_MPPI
 source .venv_perception/bin/activate
 source /opt/ros/humble/setup.bash
 source ~/ros2_br1_test/install/local_setup.bash
-python -u br1_quality/run_perception_hold.py \
---live --pose-topic /br1/pose
+
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+
+python -u br1_quality/run_perception_hold.py --live --pose-topic /br1/pose --no-free
 ```
 
 LiDAR 및 Depth 수집, 자세 보정, Occupancy Grid, Depth HOLD, 동적 장애물 추적(최신 버전 필요).
@@ -81,6 +82,9 @@ LiDAR 및 Depth 수집, 자세 보정, Occupancy Grid, Depth HOLD, 동적 장애
 ```bash
 cd ~/BR1_MPPI
 source .venv_perception/bin/activate
+
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+
 python -u br1_quality/run_costmap.py
 ```
 
@@ -95,9 +99,12 @@ python -u br1_quality/run_costmap.py --predict
 ```bash
 cd ~/BR1_MPPI
 source .venv_perception/bin/activate
+
 python -u br1_quality/costmap_dashboard_hold.py
+
 ```
-<img width="1414" height="888" alt="image" src="https://github.com/user-attachments/assets/e6406cb2-f455-4117-b379-0dcb4b7dca15" />
+<img width="503" height="838" alt="image" src="https://github.com/user-attachments/assets/c3dfa93a-c4bb-42f2-8161-ad9b6f8ba598" />
+
 
 ## 9. Terminal 7 — SSH Port Forwarding
 
