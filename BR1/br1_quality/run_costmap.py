@@ -28,6 +28,8 @@ def process(src,dst,report,previous):
         return previous
     start=time.perf_counter_ns()
     s.update(build_costmap(s['occupancy'],float(s['resolution'])))
+    if 'lidar_occupancy' in s:
+        s.update({'lidar_'+k:v for k,v in build_costmap(s['lidar_occupancy'],float(s['resolution'])).items()})
     writing=time.perf_counter_ns()
     tmp=dst.with_suffix('.tmp')
     with tmp.open('wb') as f:
@@ -40,11 +42,30 @@ def process(src,dst,report,previous):
     output_row(report,s,h,start,writing)
     return key
 
+def initialize(src,dst,report):
+    """Archive previous output and wait for a post-start fusion snapshot."""
+    dst.parent.mkdir(parents=True,exist_ok=True)
+    if dst.exists():
+        archive=dst.parent/'quality'/'archive'
+        archive.mkdir(parents=True,exist_ok=True)
+        saved=archive/f'{dst.stem}_{time.time_ns()}{dst.suffix}'
+        os.replace(dst,saved)
+        print('이전 코스트맵 보관:',saved,flush=True)
+    try:
+        info=src.stat()
+        token=(info.st_ino,info.st_mtime_ns)
+    except FileNotFoundError:
+        token=None
+    report.write(512,detail='startup reset complete; waiting for a new fusion snapshot')
+    print('초기화 완료 · 새 융합 스냅샷 대기',flush=True)
+    return token
+
 def main():
     src=Path('runs/perception_stage4.npz')
     dst=src.with_name('perception_costmap.npz')
     report=Report(src.parent/'quality','costmap')
-    previous=token=None
+    previous=None
+    token=initialize(src,dst,report)
     last=time.monotonic()
     try:
         while True:

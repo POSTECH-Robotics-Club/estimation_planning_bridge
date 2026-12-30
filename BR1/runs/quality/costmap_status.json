@@ -1,0 +1,33 @@
+{
+  "current": {
+    "time_ns": 1798592762612369800,
+    "error_code": 128,
+    "reason": "NO_OUTPUT",
+    "valid": false,
+    "epoch": null,
+    "seq": null,
+    "mode": null,
+    "scan_count": null,
+    "camera_count": null,
+    "pose_count": null,
+    "lidar_ns": null,
+    "depth_ns": null,
+    "depth_age_ms": null,
+    "compute_ms": null,
+    "write_ms": null,
+    "scan_start_to_file_ms": null,
+    "scan_end_to_file_ms": null,
+    "depth_to_file_ms": null,
+    "schema": null,
+    "free_cells": null,
+    "detail": "[WinError 2] 지정된 파일을 찾을 수 없습니다: 'runs\\\\perception_stage4.npz'"
+  },
+  "window": 0,
+  "output_hz": 0,
+  "published": 0,
+  "rejected": 0,
+  "live": 0,
+  "non_live": 0,
+  "live_pct": null,
+  "drive_ready": false
+}

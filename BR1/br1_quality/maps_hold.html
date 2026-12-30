@@ -12,16 +12,16 @@ button.on{background:#77e5d6;color:#082432}nav{margin:16px 0;gap:7px}#status{fon
 <p id="status">연결 중</p>
 <article id="quality" style="line-height:1.8;white-space:pre-line">상태 확인 중</article>
 <nav><button data-key="occ">점유</button><button class="on" data-key="cost">위험 영역</button><button data-key="plan">미관측 구분</button><button data-key="dist">거리장</button></nav>
-<section><article>로컬 지도　<small>4 × 4 m · 셀 2 cm</small><canvas width="600" height="600" id="loc"></canvas><small>격자 간격 0.5 m</small></article>
+<h2>LiDAR + Depth</h2><section><article>로컬 지도　<small>4 × 4 m · 셀 2 cm</small><canvas width="600" height="600" id="loc"></canvas><small>격자 간격 0.5 m</small></article>
 <article>누적 지도　<small>20 × 20 m · 셀 5 cm</small><canvas width="600" height="600" id="glob"></canvas><small>격자 간격 2 m · 실선은 최근 이동 경로</small></article></section>
-<footer><div id="legend"></div><div id="info"></div>위쪽 +X · 왼쪽 +Y · 청록색 화살표는 로봇 방향입니다. 누적 지도에는 사라진 물체도 남습니다.</footer>
+<h2>LiDAR Only</h2><p id="lidarstatus">LiDAR 전용 데이터 대기</p><section><article>로컬 지도<canvas width="600" height="600" id="lidarloc"></canvas></article><article>누적 지도<canvas width="600" height="600" id="lidarglob"></canvas></article></section><footer><div id="legend"></div><div id="info"></div>위쪽 +X · 왼쪽 +Y · 청록색 화살표는 로봇 방향입니다. 누적 지도에는 사라진 물체도 남습니다.</footer>
 <script>
 const el=id=>document.getElementById(id), statusLine=el('status')
 let mode='cost',old=''
 for(const button of document.querySelectorAll('button'))button.onclick=()=>{
  mode=button.dataset.key;old='';for(const b of document.querySelectorAll('button'))b.classList.toggle('on',b===button)}
-function paint(d,global){
- const ctx=el(global?'glob':'loc').getContext('2d'),n=global?400:200,scale=global?30:150,
+function paint(d,global,prefix=""){
+ const ctx=el(prefix+(global?'glob':'loc')).getContext('2d'),n=global?400:200,scale=global?30:150,
  [ox,oy]=global?[-10,-10]:d.origin,[x,y,yaw]=d.robot, key=global?'hits':mode,
  held=atob(d.held),pixels=atob(d[key]),occ=atob(d.occ),buf=document.createElement('canvas')
  buf.width=buf.height=n
@@ -50,7 +50,7 @@ async function poll(){try{
  statusLine.textContent+='　뎁스 '+(d.depth==='WAIT'?'첫 측정 대기':(error?'갱신 중단':d.depth==='HOLD'?'이전 값 유지':'실시간')+' · '+seconds+'초 전')
  if(d.depth!=='LIVE')statusLine.className='bad'
  }
- if(d&&old!==d.epoch+'_'+d.seq){paint(d,false);paint(d,true);old=d.epoch+'_'+d.seq
+ if(d&&old!==d.epoch+'_'+d.seq){paint(d,false);paint(d,true);if(d.lidar){paint(d.lidar,false,"lidar");paint(d.lidar,true,"lidar");el("lidarstatus").textContent="진단 전용 · #"+d.lidar.seq}else{el("lidarstatus").textContent="LiDAR 전용 데이터 없음 · T4/T5 업데이트 필요";for(const id of ["lidarloc","lidarglob"])el(id).getContext("2d").clearRect(0,0,600,600)};old=d.epoch+'_'+d.seq
  el('legend').textContent=mode==='dist'?'거리장 · 파랑 0 m → 노랑 2 m 이상 · 미관측 여부는 점유 화면에서 확인':'보라 이전 뎁스(로컬 점유·비용) · 빨강 점유 · 회청색 미확인 · 흰색 빈 공간'+(mode==='occ'?'':' · 주황 충돌 · 노랑 여유')
  el('info').textContent='충돌 '+d.inner.toFixed(3)+' m · 외곽 '+d.outer.toFixed(3)+' m · 누적 범위 밖 '+d.clipped+'개'}
  }catch(e){statusLine.className='bad';statusLine.textContent='연결 중단 · 마지막 화면 유지'}finally{setTimeout(poll,200)}}

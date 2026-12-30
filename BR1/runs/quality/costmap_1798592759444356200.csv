@@ -1,0 +1,9 @@
+time_ns,error_code,reason,valid,epoch,seq,mode,scan_count,camera_count,pose_count,lidar_ns,depth_ns,depth_age_ms,compute_ms,write_ms,scan_start_to_file_ms,scan_end_to_file_ms,depth_to_file_ms,schema,free_cells,detail
+1798592759445353600,512,INITIALIZING,False,,,,,,,,,,,,,,,,,startup reset complete; waiting for a new fusion snapshot
+1798592759451338000,128,NO_OUTPUT,False,,,,,,,,,,,,,,,,,[WinError 2] 지정된 파일을 찾을 수 없습니다: 'runs\\perception_stage4.npz'
+1798592759978926700,128,NO_OUTPUT,False,,,,,,,,,,,,,,,,,[WinError 2] 지정된 파일을 찾을 수 없습니다: 'runs\\perception_stage4.npz'
+1798592760504019600,128,NO_OUTPUT,False,,,,,,,,,,,,,,,,,[WinError 2] 지정된 파일을 찾을 수 없습니다: 'runs\\perception_stage4.npz'
+1798592761027313500,128,NO_OUTPUT,False,,,,,,,,,,,,,,,,,[WinError 2] 지정된 파일을 찾을 수 없습니다: 'runs\\perception_stage4.npz'
+1798592761560783800,128,NO_OUTPUT,False,,,,,,,,,,,,,,,,,[WinError 2] 지정된 파일을 찾을 수 없습니다: 'runs\\perception_stage4.npz'
+1798592762087132700,128,NO_OUTPUT,False,,,,,,,,,,,,,,,,,[WinError 2] 지정된 파일을 찾을 수 없습니다: 'runs\\perception_stage4.npz'
+1798592762612369800,128,NO_OUTPUT,False,,,,,,,,,,,,,,,,,[WinError 2] 지정된 파일을 찾을 수 없습니다: 'runs\\perception_stage4.npz'

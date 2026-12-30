@@ -10,7 +10,7 @@ import numpy as np
 
 LIMIT = 300_000_000
 CODES = {1:'LIDAR_TIMEOUT',2:'POSE_INVALID',4:'DEPTH_WAIT',8:'DEPTH_HOLD',
-         16:'STALE',32:'REJECTED',64:'SCHEMA',128:'NO_OUTPUT',256:'OUT_OF_ORDER'}
+         16:'STALE',32:'REJECTED',64:'SCHEMA',128:'NO_OUTPUT',256:'OUT_OF_ORDER',512:'INITIALIZING'}
 
 def names(code):
     return '|'.join(label for bit,label in CODES.items() if code & bit) or 'OK'

@@ -97,6 +97,7 @@ class Pipeline:
         s["robot_yaw"] = float(pose[2])
         s["robot_roll"] = float(pose[3])
         s["robot_pitch"] = float(pose[4])
+        s["lidar_occupancy"] = s["occupancy"].copy()
         self.hold.overlay(s,self.grid.origin,fresh)
         annotate(s,h)
         return s,t,h

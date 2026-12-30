@@ -29,7 +29,9 @@ source ~/ros2_br1_test/install/local_setup.bash
 python -u br1_quality/run_perception_hold.py --live --pose-topic /br1/pose
 ```
 
-### T5 코스트맵 및 검증
+### T5 코스트맵 생성 및 시작 초기화
+
+T4에서 새 융합 출력이 나오는 것을 확인한 뒤 실행한다. 시작 시 기존 `perception_costmap.npz`는 `runs/quality/archive/`로 옮겨 보관한다. 기존 융합 파일은 시작 시각의 파일 상태를 기록하고 건너뛰며, T5 실행 후 새로 갱신된 융합 출력부터 처리한다.
 
 ```bash
 cd ~/BR1_MPPI
@@ -37,7 +39,11 @@ source .venv_perception/bin/activate
 python -u br1_quality/run_costmap.py
 ```
 
-### T6 로컬·글로벌 지도와 진단
+`초기화 완료 · 새 융합 스냅샷 대기` 후 `Seq`가 출력되면 첫 코스트맵이 생성된 것이다. 갱신이 보이지 않으면 T4의 새 스냅샷과 상태 JSON을 확인한다.
+
+### T6 지도 화면과 누적 지도 초기화
+
+기존 T6 서버를 Ctrl+C로 종료한 다음 실행한다. 서버 재시작 시 글로벌 누적 경로와 점유 기록이 메모리에서 새로 시작한다. T5는 실행 중이어야 한다.
 
 ```bash
 cd ~/BR1_MPPI
@@ -52,7 +58,9 @@ python -u br1_quality/costmap_dashboard_hold.py
 ssh -N -L 8769:127.0.0.1:8769 pandora@172.27.58.43
 ```
 
-T4를 다시 시작하면 T5와 T6도 다시 시작한다. 누적 지도는 메모리에만 보관한다. 원래 버전으로 돌아가려면 T4~T6을 종료하고 기존 perception 폴더의 프로그램을 실행한다.
+이 대시보드는 비용·충돌 영역을 표시한다. 현재 WASD/STM32 제어기가 코스트맵을 구독해 멈추는 연결은 없고, 위험 셀 표시가 모터 정지 명령을 발생시키지 않는다. `valid`와 `drive_ready`는 false로 유지된다.
+
+기존 지도를 수동으로 따로 지우지 않는다. T5가 출력 파일을 시작할 때 정리하고 이전 파일을 archive에 보존한다. 새 지도를 시작할 때는 T5와 T6을 재시작한다. T4는 계속 실행해도 된다.
 
 ## 결과
 
@@ -82,3 +90,6 @@ T4를 다시 시작하면 T5와 T6도 다시 시작한다. 누적 지도는 메�
 |256|T5 중복 또는 순서 역전|
 
 예를 들어 130은 자세 부족으로 출력 대기 중이다. T3에서 읽는 CSV가 T2가 기록하는 파일인지 확인하고 /br1/pose의 valid 값을 확인한다. IMU와 엔코더 개별 고장은 원본 CSV에서 확인한다.
+
+## LiDAR 전용 비교 지도
+기존 T4/T5/T6을 모두 종료하고 같은 명령으로 재시작한다. T4는 Depth overlay 이전 LiDAR 격자를 동일 NPZ에 저장하고 T5는 동일 비용 설정으로 별도 비용을 계산한다. T6은 아래에 LiDAR 전용 로컬/누적 지도를 표시한다. 두 누적 지도는 독립이며 T6 재시작 또는 epoch 변경 시 초기화된다. LiDAR 전용 미관측 영역은 Unknown이다. 기존 모의 모드는 LiDAR 전용 입력을 생성하지 않는다. 실제 Jetson 검증은 필요하다.

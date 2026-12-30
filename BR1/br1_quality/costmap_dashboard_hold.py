@@ -39,11 +39,12 @@ def packet(h, s, demo=False):
 
 class Feed:
     def __init__(self):
-        self.status = '입력 대기'
+        self.status = '초기화 완료 · 새 코스트맵 대기 · 누적 지도 초기화됨'
         self.data = None
 
     def run(self, source, demo):
         h=History(limit=3000)
+        lidar_history=History(limit=3000)
         if demo:
             from stage3 import step
             from tracking_demo import EvidenceGrid,Tracker
@@ -60,7 +61,13 @@ class Feed:
                     if s is None:
                         time.sleep(.025)
                         continue
-                self.data=packet(h,s,demo)
+                data=packet(h,s,demo)
+                if 'lidar_occupancy' in s:
+                    ls=dict(s,occupancy=s['lidar_occupancy'],depth_mode='WAIT',depth_held_mask=np.zeros((200,200),bool))
+                    for key in ('distance_field','planning_cost','obstacle_cost'):
+                        if 'lidar_'+key in s: ls[key]=s['lidar_'+key]
+                    data['lidar']=packet(lidar_history,ls,demo)
+                self.data=data
                 self.status=''
             except (OSError, ValueError, KeyError, EOFError, zipfile.BadZipFile) as e:
                 self.status=str(e)
