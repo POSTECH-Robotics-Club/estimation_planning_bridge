@@ -88,11 +88,6 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_TH
 python -u br1_quality/run_costmap.py
 ```
 
-동적 장애물 예측 기능은 최신 인터페이스 버전에서만 지원한다. 기본 명령 대신 다음 명령을 실행한다.
-
-```bash
-python -u br1_quality/run_costmap.py --predict
-```
 
 ## 8. Terminal 6 — Costmap Dashboard
 
