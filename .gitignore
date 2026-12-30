@@ -1,4 +1,7 @@
-﻿Jetson_Backup/
-**/ros2_ws/build/
+﻿**/ros2_ws/build/
 **/ros2_ws/install/
 **/ros2_ws/log/
+
+# Full Jetson backup - local only
+/Jetson_Backup/
+
