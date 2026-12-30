@@ -1,0 +1,76 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BR1 · 지도 모니터</title>
+<style>
+*{box-sizing:border-box}body{background:#0b1520;color:#eef6ff;font:15px system-ui;margin:0 auto;padding:3vw;max-width:1220px}
+header,section,nav{display:flex;gap:14px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}
+h1{font-size:23px;margin:0}b{color:#63dfcf}small,footer{color:#aec2d6}article{background:#142434;padding:16px;border-radius:12px;flex:1;min-width:min(330px,100%)}
+canvas{display:block;width:100%;margin:12px 0}button{padding:8px 14px;background:#1e3449;color:white;cursor:pointer;border:0;border-radius:6px}
+button.on{background:#77e5d6;color:#082432}nav{margin:16px 0;gap:7px}#status{font-variant-numeric:tabular-nums;color:#77e5d6;overflow-wrap:anywhere}
+#status.bad{color:#ffab79}footer{margin-top:16px;line-height:1.8}span{margin-right:10px}
+</style>
+<header><h1><b>BR1</b>　지도 모니터</h1><small>관측 전용 · 자동 제동 없음</small></header>
+<p id="status">연결 중</p>
+<article id="quality" style="line-height:1.8;white-space:pre-line">상태 확인 중</article>
+<nav><button data-key="occ">점유</button><button class="on" data-key="cost">위험 영역</button><button data-key="plan">미관측 구분</button><button data-key="dist">거리장</button></nav>
+<section><article>로컬 지도　<small>4 × 4 m · 셀 2 cm</small><canvas width="600" height="600" id="loc"></canvas><small>격자 간격 0.5 m</small></article>
+<article>누적 지도　<small>20 × 20 m · 셀 5 cm</small><canvas width="600" height="600" id="glob"></canvas><small>격자 간격 2 m · 실선은 최근 이동 경로</small></article></section>
+<footer><div id="legend"></div><div id="info"></div>위쪽 +X · 왼쪽 +Y · 청록색 화살표는 로봇 방향입니다. 누적 지도에는 사라진 물체도 남습니다.</footer>
+<script>
+const el=id=>document.getElementById(id), statusLine=el('status')
+let mode='cost',old=''
+for(const button of document.querySelectorAll('button'))button.onclick=()=>{
+ mode=button.dataset.key;old='';for(const b of document.querySelectorAll('button'))b.classList.toggle('on',b===button)}
+function paint(d,global){
+ const ctx=el(global?'glob':'loc').getContext('2d'),n=global?400:200,scale=global?30:150,
+ [ox,oy]=global?[-10,-10]:d.origin,[x,y,yaw]=d.robot, key=global?'hits':mode,
+ held=atob(d.held),pixels=atob(d[key]),occ=atob(d.occ),buf=document.createElement('canvas')
+ buf.width=buf.height=n
+ const c=buf.getContext('2d'),im=c.createImageData(n,n)
+ for(let i=0;i<n*n;i++){
+ const v=pixels.charCodeAt(i),p=occ.charCodeAt(i),dark=[44,63,82],hit=[255,82,83],free=[215,228,240]
+ let rgb=global?(v?hit:dark):key==='dist'?[v,v,255-v]:key==='occ'?(v===100?hit:v===255?dark:free):
+ v===255?dark:v===254?hit:v===253?[249,133,73]:v?[255,211,98]:p===255?dark:free
+ if(!global && held.charCodeAt(i) && (key==="occ" || key==="cost"))rgb=[205,144,255]
+ im.data.set([...rgb,255],4*(n*n-1-(i%n)*n-Math.floor(i/n)))}
+ c.putImageData(im,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(buf,0,0,600,600)
+ const xy=(a,b)=>[600-(b-oy)*scale,600-(a-ox)*scale]
+ ctx.lineWidth=1;ctx.strokeStyle='#ffffff33';ctx.beginPath()
+ for(let i=0;i<=600;i+=global?60:75){ctx.moveTo(i,0);ctx.lineTo(i,600);ctx.moveTo(0,i);ctx.lineTo(600,i)}ctx.stroke()
+ if(global){ctx.strokeStyle='#63dfcf';ctx.lineWidth=2;ctx.beginPath()
+ for(const p of d.trail)ctx.lineTo(...xy(...p));ctx.stroke()
+ ctx.setLineDash([5,5]);ctx.strokeRect(...xy(d.origin[0]+4,d.origin[1]+4),120,120);ctx.setLineDash([])}
+ ctx.save();ctx.translate(...xy(x,y));ctx.rotate(-yaw);ctx.fillStyle='#63ffed';ctx.strokeStyle='#0b1520';ctx.beginPath();ctx.moveTo(0,-15);ctx.lineTo(-10,10);ctx.lineTo(0,6);ctx.lineTo(10,10);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()
+}
+async function poll(){try{
+ const {frame:d,error,age}=await (await fetch('/state',{signal:AbortSignal.timeout(2500)})).json()
+ statusLine.className=error?'bad':''
+ statusLine.textContent=(error?'갱신 대기 · '+error+' · ':'')+(d?(d.demo?'모의 데이터':'진단용 · '+age+' ms')+'　#'+d.seq+'　X '+d.robot[0].toFixed(3)+' m　Y '+d.robot[1].toFixed(3)+' m　Yaw '+d.robot[2].toFixed(3)+' rad':'')
+ if(d&&!d.demo){
+ const seconds=((d.depth_age+Math.max(0,age))/1000).toFixed(2)
+ statusLine.textContent+='　뎁스 '+(d.depth==='WAIT'?'첫 측정 대기':(error?'갱신 중단':d.depth==='HOLD'?'이전 값 유지':'실시간')+' · '+seconds+'초 전')
+ if(d.depth!=='LIVE')statusLine.className='bad'
+ }
+ if(d&&old!==d.epoch+'_'+d.seq){paint(d,false);paint(d,true);old=d.epoch+'_'+d.seq
+ el('legend').textContent=mode==='dist'?'거리장 · 파랑 0 m → 노랑 2 m 이상 · 미관측 여부는 점유 화면에서 확인':'보라 이전 뎁스(로컬 점유·비용) · 빨강 점유 · 회청색 미확인 · 흰색 빈 공간'+(mode==='occ'?'':' · 주황 충돌 · 노랑 여유')
+ el('info').textContent='충돌 '+d.inner.toFixed(3)+' m · 외곽 '+d.outer.toFixed(3)+' m · 누적 범위 밖 '+d.clipped+'개'}
+ }catch(e){statusLine.className='bad';statusLine.textContent='연결 중단 · 마지막 화면 유지'}finally{setTimeout(poll,200)}}
+poll()
+async function quality(){
+ const box=el('quality')
+ try{
+  const data=await (await fetch('/quality',{signal:AbortSignal.timeout(2000)})).json()
+  const lines=['진단 전용 · 주행 승인 안 됨']
+  for(const [key,label] of [['fusion','융합'],['costmap','코스트맵']]){
+   const m=data[key]
+   if(!m){lines.push(label+' · 진단 갱신 대기');continue}
+   const c=m.current
+   lines.push(label+' · '+c.reason+' · '+m.output_hz+' Hz · 형식 '+(c.schema??'대기')+
+      ' · 스캔 종료→파일 p95 '+(m.scan_end_to_file_ms?.p95?.toFixed(1)??'–')+' ms'+
+      (key==='fusion'?' · 신규 뎁스 '+(m.live_pct??'–')+'% · Free '+(c.free_cells??'–')+'칸':''))
+  }
+  box.textContent=lines.join('\n')
+ }catch{box.textContent='진단 연결 중단'}
+ finally{setTimeout(quality,1000)}
+}
+quality()
+</script></html>
