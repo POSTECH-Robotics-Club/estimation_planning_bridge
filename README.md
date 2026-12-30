@@ -44,6 +44,8 @@ python3 -u scripts/br1_dashboard.py --drive
 
 수정된 Dashboard 기준으로 Depth Camera는 사용하지 않는다. IMU, Encoder, Odometry 및 STM32 상태를 CSV에 기록한다. 측정 전용 모드는 STM32 밸런싱을 해제하지 않는다.
 
+<img width="1413" height="665" alt="image" src="https://github.com/user-attachments/assets/093941cd-ffb5-4cbb-8550-29d5a6d3c813" />
+
 ## 5. Terminal 3 — Pose Publisher
 
 ```bash
@@ -58,7 +60,7 @@ python -u perception/csv_pose_adapter.py --csv "$CSV" --hz 100 | python -u perce
 
 Terminal 2 재시작 시 Terminal 3도 재시작한다. CSV 경로가 Terminal 2 출력과 일치하는지 확인한다.
 
-<img width="1413" height="665" alt="image" src="https://github.com/user-attachments/assets/093941cd-ffb5-4cbb-8550-29d5a6d3c813" />
+
 
 
 ## 6. Terminal 4 — Perception Fusion
