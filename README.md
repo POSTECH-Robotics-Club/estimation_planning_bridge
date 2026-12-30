@@ -1,5 +1,74 @@
 # BR1 실행 매뉴얼
 
+## 0. Jetson_Source 업로드 및 실행 경로 구성 (최초 1회)
+
+Windows의 `C:\estimation_planning_bridge\Jetson_Source` 폴더를 로봇의 Jetson으로 전송한다. 기존 로봇 프로그램을 종료하고 모터가 안전하게 정지한 상태에서 진행한다.
+
+### 0-1. Jetson 계정 및 IP 확인
+
+Jetson 터미널에서 실행한다.
+
+```bash
+whoami
+hostname -I
+```
+
+아래 예시는 `pandora@172.27.58.43` 기준이다. 다른 로봇에서는 실제 계정과 IP로 변경한다.
+
+### 0-2. Windows에서 소스코드 업로드
+
+Windows PowerShell에서 실행한다.
+
+```powershell
+cd C:\estimation_planning_bridge
+scp -r .\Jetson_Source pandora@172.27.58.43:~/
+ssh pandora@172.27.58.43
+```
+
+### 0-3. Jetson에서 기존 코드 백업 및 실행 경로에 복사
+
+SSH 접속 후 Jetson 터미널에서 실행한다.
+
+```bash
+cd ~
+ls -l ~/Jetson_Source
+```
+
+`BR1_MPPI`, `ros2_br1_test/src`, `ydlidar_br1_test`가 모두 있는지 확인한 후 아래 명령을 실행한다.
+
+```bash
+bash <<'SH'
+set -e
+cd "$HOME"
+for d in BR1_MPPI ros2_br1_test/src ydlidar_br1_test; do
+    test -d "$HOME/Jetson_Source/$d" || { echo "Missing: $d"; exit 1; }
+done
+stamp=$(date +%Y%m%d_%H%M%S)
+for d in BR1_MPPI ros2_br1_test ydlidar_br1_test; do
+    if [ -d "$d" ]; then
+        cp -a "$d" "${d}_backup_${stamp}"
+    fi
+done
+mkdir -p ~/BR1_MPPI ~/ros2_br1_test/src ~/ydlidar_br1_test
+cp -a ~/Jetson_Source/BR1_MPPI/. ~/BR1_MPPI/
+cp -a ~/Jetson_Source/ros2_br1_test/src/. ~/ros2_br1_test/src/
+cp -a ~/Jetson_Source/ydlidar_br1_test/. ~/ydlidar_br1_test/
+SH
+```
+
+### 0-4. 실행 환경 확인
+
+```bash
+ls /opt/ros/humble
+ls ~/BR1_MPPI/.venv_perception/bin/python
+ls ~/ros2_br1_test/install/local_setup.bash
+ls -l /dev/serial/by-id/
+```
+
+`Jetson_Source`는 소스코드 백업이므로 Python 가상환경 및 빌드 결과물은 포함되지 않을 수 있다. 새로운 Jetson에서는 ROS2 Humble, Python 의존성, RealSense SDK 및 수정된 YDLIDAR SDK/ROS2 드라이버의 설치·재빌드가 필요하다. 기존 빌드가 있더라도 최신 SDK 수정 사항이 반영되었는지 확인한다. STM32 BR25 v4 통신 및 WASD 프로토콜, 시리얼 포트와 센서 장착 파라미터의 호환성을 확인한 후 아래 실행 절차를 진행한다. 최초 T2 실행은 측정 전용 모드로 검증한다.
+
+---
+
 ## 1. 실행 환경
 
 - Jetson Orin NX / Ubuntu / ROS2 Humble
