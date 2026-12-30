@@ -53,6 +53,9 @@ cd ~/BR1_MPPI
 python3 scripts/br1_dashboard.py --no-camera
 ```
 
+<img width="1413" height="665" alt="image" src="https://github.com/user-attachments/assets/093941cd-ffb5-4cbb-8550-29d5a6d3c813" />
+
+
 ### 터미널 3 — 위치 및 자세 발행
 
 출력된 CSV 경로가 터미널 2의 경로와 같은지 확인한다.
