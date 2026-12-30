@@ -1,0 +1,4 @@
+# Stage 5 — historical replay (diagnostic)
+Run from BR1: `python perception/replay_stage5.py path/to/team_data.zip`.
+The archive contains LiDAR ranges and IMU telemetry but no wheel encoder columns or depth pixels. Replay uses accelerometer-only tilt and host receipt timestamps, with zero position/yaw placeholders; it is NOT odometry or calibrated time synchronization. Motion acceleration biases tilt. All outputs remain invalid for navigation. Receipt latency is relative to reported scan end, not end-to-end processing latency. Do not use the accumulated grid for navigation.
+`pose_publisher.py` accepts JSONL on stdin from an external estimator with already aligned wall-clock timestamps, x/y/yaw/roll/pitch, valid and frame_epoch. It does not implement the estimator or MCU clock calibration. No serial or motor access. ROS2 runtime not tested.

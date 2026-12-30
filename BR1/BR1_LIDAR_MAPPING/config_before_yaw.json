@@ -1,0 +1,23 @@
+{
+  "lidar_xyz": [
+    0.0009,
+    -0.0016,
+    0.265
+  ],
+  "wheel_radius_m": 0.05855,
+  "yaw_deg": 0.0,
+  "direction": 1,
+  "min_height": 0.04,
+  "max_height": 0.4,
+  "max_range": 5.0,
+  "resolution": 0.02,
+  "width": 200,
+  "height": 200,
+  "robot_length": 0.3,
+  "robot_width": 0.3,
+  "margin": 0.05,
+  "inflation_radius": 0.5,
+  "decay": 8.0,
+  "max_imu_gap_s": 0.08,
+  "max_tilt_deg": 25.0
+}

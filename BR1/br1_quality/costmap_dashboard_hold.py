@@ -7,6 +7,7 @@ from pathlib import Path
 import threading
 import time
 import zipfile
+from urllib.parse import urlsplit,parse_qs
 import numpy as np
 from global_mapping import History
 from costmap import build_costmap, INFLATION_RADIUS, COLLISION_RADIUS
@@ -41,19 +42,31 @@ class Feed:
     def __init__(self):
         self.status = '초기화 완료 · 새 코스트맵 대기 · 누적 지도 초기화됨'
         self.data = None
+        self.snapshot = None
 
     def run(self, source, demo):
         h=History(limit=3000)
         lidar_history=History(limit=3000)
         if demo:
-            from stage3 import step
-            from tracking_demo import EvidenceGrid,Tracker
-            g,tr,k=EvidenceGrid(),Tracker(),0
+            from run_perception_hold import Pipeline
+            from dynamic_costmap import build_dynamic
+            pipeline,k=Pipeline(),0
         while True:
             try:
                 if demo:
-                    s,_,_,pose=step(g,tr,k,1_000_000_000)
-                    s.update(zip(('robot_x','robot_y','robot_yaw'),pose))
+                    stamp=1_000_000_000+k*100_000_000
+                    t=k*.1
+                    pose=[.15*np.sin(t*.2),0,.12*np.sin(t*.3),0,0]
+                    for ts in (stamp-10_000_000,stamp):
+                        pipeline.poses.add(ts,pose,1)
+                    y=.85*np.sin(t*.5)
+                    lp=np.vstack([np.column_stack((np.full(81,1.5),np.linspace(-.8,.8,81),np.full(81,.3))),
+                        np.column_stack((np.full(13,.75),y+np.linspace(-.12,.12,13),np.full(13,.2)))])
+                    dp=np.column_stack((np.full(10,.5),np.linspace(-.7,-.52,10),np.full(10,.06)))
+                    s,tracks,health=pipeline.update(stamp,lp,dp,stamp,stamp)
+                    s['tracks_json']=np.asarray(json.dumps(tracks))
+                    s.update(build_costmap(s['occupancy']))
+                    s.update(build_dynamic(s,tracks['obstacles']))
                     k+=1
                 else:
                     with np.load(source,allow_pickle=False) as f:
@@ -67,6 +80,13 @@ class Feed:
                     for key in ('distance_field','planning_cost','obstacle_cost'):
                         if 'lidar_'+key in s: ls[key]=s['lidar_'+key]
                     data['lidar']=packet(lidar_history,ls,demo)
+                if 'tracks_json' in s:
+                    data['tracks']=json.loads(s['tracks_json'].item())['obstacles']
+                    data['dynamic_ids']=encode(s['dynamic_id']>=0)
+                    data['labels_count']=int(np.count_nonzero(s['dynamic_id']>=0))
+                    data['free_count']=int(np.count_nonzero(s['occupancy']==0))
+                    data['height_evaluated']=bool(s.get('height_mask_evaluated',False))
+                self.snapshot=(data,s.get('dynamic_cost_volume'))
                 self.data=data
                 self.status=''
             except (OSError, ValueError, KeyError, EOFError, zipfile.BadZipFile) as e:
@@ -74,8 +94,13 @@ class Feed:
                 time.sleep(.15)
             time.sleep(.1 if demo else .01)
 
-    def state(self):
-        d=self.data
+    def state(self,step=0):
+        snap=self.snapshot
+        d=None if snap is None else dict(snap[0])
+        if d is not None and snap[1] is not None:
+            step=max(0,min(79,step))
+            d['dynamic_risk']=encode(snap[1][step])
+            d['prediction_step']=step
         age=None if not d or d['demo'] else time.time_ns()//1000000-d['stamp_ms']
         err=self.status or ('데이터 갱신 중단' if age is not None and not 0<=age<=300 else '')
         return json.dumps(dict(frame=d,age=age,error=err),allow_nan=False).encode()
@@ -104,7 +129,10 @@ def main():
         def do_GET(self):
             if self.path=='/': body,kind=html,'text/html'
             elif self.path=='/quality': body,kind=summary(),'application/json'
-            elif self.path=='/state': body,kind=feed.state(),'application/json'
+            elif urlsplit(self.path).path=='/state':
+                try: step=int(parse_qs(urlsplit(self.path).query).get('step',['0'])[0])
+                except ValueError: return self.send_error(400)
+                body,kind=feed.state(step),'application/json'
             else: return self.send_error(404)
             self.send_response(200)
             self.send_header('Content-Type',kind+'; charset=utf-8')

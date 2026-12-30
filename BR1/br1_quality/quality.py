@@ -39,6 +39,9 @@ def annotate(s,h):
 def native(x):
     return x.item() if isinstance(x,(np.generic,np.ndarray)) and x.ndim==0 else x
 
+def mode_is_live(d):
+    return d.get('depth_mode')=='LIVE'
+
 def inspect_map(s,t,h,now,previous=None):
     """Validate this producer's synchronized snapshot, not independent ROS streams."""
     errors=[]
@@ -67,6 +70,18 @@ def inspect_map(s,t,h,now,previous=None):
             a=s[k]
             check(a.shape==(200,200) and a.dtype==np.dtype(dtype) and a.flags.c_contiguous,k)
         occ=s['occupancy']
+        mask=s['observation_mask']; age=s['age_ms']
+        check(np.all((mask&240)==0),'reserved_observation_bits')
+        check(np.all((mask[occ==0]&4)!=0),'free_height_evidence')
+        check(np.all((mask[occ!=0]&4)==0),'free_bit_on_nonfree')
+        check(np.all(age[occ==-1]==65535),'unknown_age')
+        if 'free_height_mask' in s:
+            bands=s['free_height_mask']
+            check(bands.shape==(200,200) and bands.dtype==np.uint16 and np.all(bands<=511),'height_bands')
+            check(np.asarray(s['height_band_edges_m']).shape==(10,),'height_edges')
+            evaluated=bool(d['height_mask_evaluated'])
+            check((evaluated and mode_is_live(d) and d['height_mask_stamp_ns']==d['depth_stamp_ns'])
+                  or (not evaluated and d['height_mask_stamp_ns']==-1 and not bands.any()),'height_timestamp')
         check(np.isin(occ,[-1,0,100]).all(),'occupancy_values')
         for obj in (t,h):
             for k in ('schema_version','stamp_ns','sequence','frame_epoch','frame_id'):
@@ -95,8 +110,14 @@ def inspect_map(s,t,h,now,previous=None):
             check(q['stamp_ns']==n and uint(q['last_observed_ns'],64) and q['last_observed_ns']<=n,'track_time')
             check(all(number(q[k]) for k in ('x','y','vx','vy','radius')) and q['radius']>0,'track_geometry')
             check(type(q['velocity_valid']) is bool and q['tracking_state'] in ('coasting','confirmed','tentative'),'track_state')
+            if 'confidence' in q:
+                check(number(q['confidence']) and 0<=q['confidence']<=1,'confidence')
+                P=np.asarray(q['covariance'],float)
+                check(P.shape==(4,4) and np.isfinite(P).all() and np.allclose(P,P.T,atol=1e-7),'covariance')
         a=s['dynamic_id']
         check(np.all(a>=-1) and np.all(occ[a>=0]==100) and set(np.unique(a[a>=0]))<=ids,'dynamic_link')
+        candidates={q['id'] for q in t['obstacles'] if q.get('motion_candidate') and q['velocity_valid'] and q['tracking_state']=='confirmed'}
+        check(set(np.unique(a[a>=0]))<=candidates,'dynamic_fresh_link')
     except (KeyError,ValueError,TypeError,IndexError,AttributeError,OverflowError) as e:
         errors.append('invalid:'+str(e)[:90])
     return sorted(set(errors))

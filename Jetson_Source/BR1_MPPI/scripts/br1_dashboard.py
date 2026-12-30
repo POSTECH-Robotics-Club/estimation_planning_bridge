@@ -1,115 +1,12 @@
-"""BR1 Jetson control via SSH localhost tunnel. Requires the existing BR1 scripts.
-No automatic B1 activation. Only arm on clear flat ground with an operator at B1.
-"""
+"""BR1 state estimation v2: one serial owner, direct ROS2 pose, optional WASD."""
 
 import argparse, csv, json, math, secrets, signal, threading, time
 from contextlib import closing
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from log_experiment_200hz import CSV_COLUMNS, DEFAULT_BAUD, extract, row
-from br1_state import Raw
-from state_mppi_bridge import Bridge
-
-
-# The camera runs outside the drive loop. It never grants or removes drive permission.
-import sys
-import statistics
-import subprocess
-from contextlib import contextmanager
-
-DEPTH_MAX_AGE = 0.40
-
-
-def center_depth(frame):
-    """Optical-axis depth (m), median of the central 7 x 7 pixels."""
-    x, y = frame.get_width() // 2, frame.get_height() // 2
-    good = []
-    for v in range(y - 3, y + 4):
-        for u in range(x - 3, x + 4):
-            z = frame.get_distance(u, v)
-            if math.isfinite(z) and z > 0:
-                good.append(z)
-    return round(statistics.median(good), 4) if len(good) >= 25 else None
-
-
-def camera_worker(check=False):
-    try:
-        import pyrealsense2 as rs
-    except ImportError as err:
-        print("RealSense Python 모듈을 불러올 수 없습니다.", err, file=sys.stderr)
-        return 1
-    pipe = rs.pipeline()
-    config = rs.config()
-    config.enable_stream(rs.stream.depth, 640, 480, rs.format.z16, 15)
-    started = False
-    try:
-        profile = pipe.start(config)
-        started = True
-        print("Depth camera:", profile.get_device().get_info(rs.camera_info.name),
-              file=sys.stderr, flush=True)
-        count = valid = 0
-        while True:
-            frame = pipe.wait_for_frames(2000).get_depth_frame()
-            stamp = time.monotonic()
-            z = center_depth(frame) if frame else None
-            if check:
-                count += 1
-                valid += int(z is not None)
-                if count % 5 == 0:
-                    print("중앙 깊이", f"{z:.3f} m" if z is not None else "미측정", flush=True)
-                if count >= 45:
-                    return 0 if valid else 2
-            else:
-                print(json.dumps([stamp, z]), flush=True)
-    except (BrokenPipeError, KeyboardInterrupt):
-        return 0
-    except Exception as exc:
-        print("RealSense 수신 오류:", exc, file=sys.stderr, flush=True)
-        return 1
-    finally:
-        if started:
-            pipe.stop()
-
-
-class Depth:
-    latest = (0.0, None)
-
-    def meters(self):
-        stamp, z = self.latest
-        return z if 0 <= time.monotonic() - stamp <= DEPTH_MAX_AGE else None
-
-    def read(self, stream):
-        try:
-            for line in stream:
-                stamp, z = json.loads(line)
-                self.latest = (stamp, z)
-        finally:
-            self.latest = (0.0, None)
-
-
-@contextmanager
-def camera(enabled=True):
-    if not enabled:
-        print("Dashboard camera disabled", flush=True)
-        yield Depth()
-        return
-    depth = Depth()
-    proc = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--camera-worker"],
-                            stdout=subprocess.PIPE, text=True, start_new_session=True)
-    reader = threading.Thread(target=depth.read, args=(proc.stdout,), daemon=True)
-    reader.start()
-    try:
-        yield depth
-    finally:
-        if proc.poll() is None:
-            proc.send_signal(signal.SIGINT)
-            try:
-                proc.wait(timeout=2)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait()
-        reader.join(timeout=0.25)
-        proc.stdout.close()
+from br1_wire_v4 import CSV_COLUMNS, DEFAULT_BAUD, extract, row
+from br1_estimator import Estimator, batch_stamps
+from br1_state_io import Recorder, Output
 
 
 # BR1_q40_slope_hold/Tools/wasd_control.py protocol and test vectors
@@ -169,18 +66,17 @@ button:disabled{opacity:.42;cursor:default}#stop{background:#ffb092}#state{color
 main,.triple,#raw{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
 section,article,details{background:#132330;border:1px solid #223643;border-radius:12px;padding:13px 16px}
 section{margin:10px 0}article{color:#abc1d1}b,td,output{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;color:#f3f8ff}
-b{display:block;font-size:23px;margin-top:3px}#range{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;background:#10312f;border-color:#21524a}
-#depth{font-size:31px;color:#8debd6}h2{font-size:16px;margin:0 0 7px}
+b{display:block;font-size:23px;margin-top:3px}
+h2{font-size:16px;margin:0 0 7px}
 table{width:100%;border-collapse:collapse}td,th{text-align:right;border-top:1px solid #29404e;padding:6px 0;font-size:14px}
 th{color:#a9bfce;font-weight:400}th:first-child{text-align:left}summary{cursor:pointer}#raw{margin-top:12px}
 #raw div{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:#a9bfce;overflow-wrap:anywhere}
 footer{margin:12px 0;font-size:13px}
 @media(max-width:880px){.triple,#raw{grid-template-columns:1fr}article{padding:10px;font-size:12px}b{font-size:16px}body{padding:0 9px}main{gap:5px}button{font-size:13px;padding:10px}}
 </style>
-<header><h1>BR1　주행 모니터</h1><small>JETSON　/　WASD　+　DEPTH</small></header>
+<header><h1>BR1　주행 모니터</h1><small>JETSON　/　WASD</small></header>
 <nav><span id=state>연결 중</span><button id=arm disabled>연속 주행 허용</button><button id=stop>Space / Esc · 정지 및 잠금</button></nav>
 <div class=bar><span>W 전진　S 후진　A 좌회전　D 우회전</span><strong>키를 떼도 계속 움직입니다. 정지 후에도 밸런싱은 유지됩니다.</strong></div>
-<section id=range><div><h2>RealSense　중앙 깊이</h2><small>중앙 7×7 픽셀 · 유효값 중앙값 · 자동 제동 없음</small></div><b id=depth>미측정</b></section>
 <main id=grid></main>
 <section id=keys>대기 중</section>
 <div class=triple>
@@ -227,35 +123,45 @@ function display(a){
  if(el('more').open||!a.length)fields.forEach((k,i)=>show('r'+i,Number.isInteger(a[i])?a[i]:num(a[i],6)));
 }
 const el=id=>document.getElementById(id), token=location.hash.slice(1);
-let key='',act='',ticket='',last=0,held=false;
+let key='',act='',ticket='',last=0;let recoverable=false;
 const down=new Set();
-const labels=['x · m','y · m','yaw · rad','v · m/s','ω · rad/s','pitch · °','왼쪽 · rad/s','오른쪽 · rad/s','수신 · Hz'];
+const labels=['x · m','y · m','yaw · rad','v · m/s','ω · rad/s','pitch · °','왼쪽 · rad/s','오른쪽 · rad/s','수신 · Hz','roll · °'];
 labels.forEach((l,i)=>el('grid').innerHTML+='<article>'+l+'<b id=m'+i+'>—</b></article>');
 function off(){
- key='';act='stop';el('arm').disabled=true;el('arm').dataset.live='no';
+ key='';recoverable=false;act='stop';el('arm').disabled=true;el('arm').dataset.live='no';
  el('state').textContent='정지 요청 · 입력 잠금';
 }
-el('arm').onclick=()=>{if(!held)act='arm';el('arm').blur()};
+el('arm').onclick=()=>{if(down.size===0)act='arm';el('arm').blur()};
 el('stop').onclick=off;
-window.onblur=()=>{down.clear();held=false;off()};document.onvisibilitychange=window.onblur;
+window.onblur=()=>{down.clear();off()};document.onvisibilitychange=window.onblur;
 window.onpagehide=window.onblur;
 window.onkeydown=e=>{
  if(['Space','Escape'].includes(e.code)){e.preventDefault();off();return}
  if(e.repeat || e.ctrlKey || e.altKey || e.metaKey)return;
- if(/^Key[WASD]$/.test(e.code)){down.add(e.code);if(held){key='';return}
- held=true;if(document.hasFocus()&&act!=='stop'&&el('arm').dataset.live==='yes'&&el('arm').dataset.ready==='yes'&&performance.now()-last<150)key=e.code[3]}
+ if(/^Key[WASD]$/.test(e.code)){down.add(e.code);
+ if(document.hasFocus()&&act!=='stop'&&performance.now()-last<250){
+     if(el('arm').dataset.ready==='yes'){
+       if(el('arm').dataset.live==='yes'){
+         key=e.code[3];
+       }else if(recoverable){
+         act='auto_arm';
+         key=e.code[3];
+       }
+     }
+   }}
 };
-window.onkeyup=e=>{if(/^Key[WASD]$/.test(e.code)){down.delete(e.code);held=down.size>0}};
-function lost(){off();display([]);el('arm').dataset.live='no';el('state').textContent='연결 확인 필요 · 입력 잠금';
- labels.forEach((_,i)=>el('m'+i).textContent='—');el('depth').textContent='미측정';el('keys').textContent='수신 중단'}
-setInterval(()=>{if(performance.now()-last>250)lost()},100);
+window.onkeyup=e=>{if(/^Key[WASD]$/.test(e.code)){down.delete(e.code);if(key===e.code[3])key=''}};
+function lost(){key='';if(act!=='stop')act='';display([]);el('arm').dataset.live='no';el('state').textContent='연결 확인 필요 · 입력 잠금';
+ labels.forEach((_,i)=>el('m'+i).textContent='—');el('keys').textContent='수신 중단'}
+setInterval(()=>{if(performance.now()-last>400)lost()},100);
 async function poll(){
  const action=act; act='';
  try{
  let r=await fetch('/tick',{method:'POST',headers:{'X-BR1':token},cache:'no-store',
- body:JSON.stringify([ticket,document.hasFocus()?action:'stop',key]),signal:AbortSignal.timeout(230)});
+ body:JSON.stringify([ticket,document.hasFocus()?action:'stop',key]),signal:AbortSignal.timeout(350)});
  if(!r.ok)throw Error();
  let d=await r.json();ticket=d.ticket;last=performance.now();
+ recoverable=!!d.recoverable;
  if(act==='stop')d.live=d.ready=false;
  if(act!=='stop')el('state').textContent=d.status;
  el('state').style.color=(d.live&&key)?'#ffab93':'#6de0c6';
@@ -263,9 +169,18 @@ async function poll(){
  el('arm').dataset.ready=d.ready&&!d.paused?'yes':'no';
  if(!d.live||!d.ready||d.paused)key='';
  el('keys').textContent=d.info;display(d.telemetry);
- el('depth').textContent=Number.isFinite(d.depth_m)?d.depth_m.toFixed(3)+' m':'미측정';
  labels.forEach((_,i)=>{let v=d.values[i];el('m'+i).textContent=Number.isFinite(v)?v.toFixed(i===8?0:4):'—'})
- }catch(e){ticket='';lost()}
+ }catch(e){
+            key='';
+            if(action==='stop')act='stop';
+            else if(act==='auto_arm')act='';
+            if(performance.now()-last>400){
+                ticket='';
+                lost();
+            }else{
+                el('state').textContent='통신 지연 · 재시도';
+            }
+        }
  setTimeout(poll,30)
 }poll()
 </script></html>""".replace("__FIELDS__",json.dumps(CSV_COLUMNS)).replace(
@@ -277,20 +192,23 @@ PORT = 8765
 
 
 class Panel:
-    def __init__(self, drive, depth):
-        self.depth = depth
+    def __init__(self, drive, demo=False):
         self.latest = None
         self.drive = drive
+        self.demo = demo
         self.lock = threading.Lock()
         self.live = self.ready = False
         self.paused = False
+        self.recoverable = False
         self.ticket = self.key = ""
         self.deadline = self.issued = self.updated = 0
         self.values = []
         self.info = "대기"
         self.reason = "STM32 대기"
 
-    def stop(self):
+    def stop(self, recover=False):
+        self.recoverable = bool(recover and
+                                (self.live or self.recoverable))
         self.live = False
         self.paused = False
         self.key = ""
@@ -303,22 +221,32 @@ class Panel:
         now = time.monotonic()
         with self.lock:
             ticket, action, key = request
-            good = ticket and ticket == self.ticket and now - self.issued < 0.15
+            good = ticket and ticket == self.ticket and now - self.issued < 0.25
             if now - self.updated > 0.07:
                 self.ready = False
                 self.reason = "데이터 지연"
                 self.values = []
-            if not good or action not in ("", "arm") or not self.drive or now - self.updated > 0.06:
+            if action not in ("", "arm", "auto_arm") or not self.drive or now - self.updated > 0.06:
                 self.stop()
+            elif not good:
+                self.stop(recover=True)
             elif action == "arm" and key == "" and not self.live and self.ready:
                 self.live = True
+                self.recoverable = False
+            elif action == "auto_arm" and self.recoverable and self.ready and not self.live and key in ("W", "A", "S", "D"):
+                self.live = True
+                self.paused = False
+                self.recoverable = False
+                self.deadline = now + 0.25
             if self.live:
                 # The focused page repeats the selected direction on each fresh
                 # heartbeat. Never retain a command across a heartbeat lapse.
-                if key not in ("", "W", "A", "S", "D") or (now >= self.deadline and action != "arm"):
+                if key not in ("", "W", "A", "S", "D"):
                     self.stop()
+                elif now >= self.deadline and action != "arm":
+                    self.stop(recover=True)
                 else:
-                    self.deadline = now + 0.16
+                    self.deadline = now + 0.25
                     if not self.ready:
                         self.pause()
                     elif self.paused:
@@ -335,7 +263,7 @@ class Panel:
                     "기록 전용"
                     if not self.drive
                     else (
-                        "키 입력 잠금 · 준비됨"
+                        ("WASD 재입력 가능" if self.recoverable else "키 입력 잠금 · 준비됨")
                         if not self.live
                         else (
                             "연속 주행 · " + self.key + " · Space로 정지"
@@ -344,6 +272,7 @@ class Panel:
                         )
                     )
                 )
+            if self.demo: status = "모의 데이터 · "+status
             snapshot = self.latest if now - self.updated <= 0.06 else None
             return dict(
                 telemetry=[snapshot[k] if math.isfinite(snapshot[k]) else None
@@ -352,15 +281,17 @@ class Panel:
                 ready=self.ready and self.drive,
                 live=self.live,
                 paused=self.paused,
+                recoverable=self.recoverable,
                 status=status,
                 info=self.info,
                 values=self.values,
-                depth_m=self.depth.meters(),
             )
 
     def command(self, now):
-        if now >= self.deadline or now - self.updated > 0.06:
+        if now - self.updated > 0.06:
             self.stop()
+        elif now >= self.deadline:
+            self.stop(recover=True)
         elif not self.ready:
             self.pause()
         return KEY_BITS.get(self.key.lower(), 0) if self.live and self.ready and not self.paused else 0
@@ -416,215 +347,217 @@ def server(panel, token):
     return HTTPServer(("127.0.0.1", PORT), Handler)
 
 
-def run(port, panel, bridge, out):
-    extra = [
-        "tx_key",
-        "rx_key",
-        "applied_key",
-        "valid_odom",
-        "segment",
-        "x_m",
-        "y_m",
-        "yaw_rad",
-        "v_m_s",
-        "omega_rad_s",
-    ]
-    writer = csv.writer(out)
-    writer.writerow(extra + CSV_COLUMNS + ["depth_m"])
-    raw = Raw()
-    buf = bytearray()
-    seq = sent = frames = segment = 0
-    last = last_ack = last_pub = next_tx = stable = hz = 0
-    ack_count = None
-    active = False
-    begin = time.monotonic()
+def run(port, panel, estimator, output, recorder, duration=0):
+    """Only this loop owns serial. ROS/CSV/web never read/write it."""
+    buf=bytearray()
+    seq=sent=frames=0
+    stable=last_ack=next_tx=0.
+    last_rx=time.monotonic()
+    first=begin=last_status=last_rx
+    prev_wall=time.time_ns()
+    prev_mono=time.monotonic_ns()
+    ack_count=None
+    hz=0.
+    had_rx=False
+    last_identity=None
+    latest=None
 
     def send(mask):
-        nonlocal seq, sent
-        if port.write(build_frame(seq, mask)) != 4:
-            raise IOError("short serial write")
-        seq = (seq + 1) & 255
-        sent = mask
+        nonlocal seq,sent
+        if port.write(build_frame(seq,mask)) != 4:
+            raise OSError("short WASD serial write")
+        seq=(seq+1)&255
+        sent=mask
+
+    def disable(reason,clear=True):
+        nonlocal stable
+        stable=0.
+        with panel.lock:
+            panel.ready=False
+            panel.stop()
+            panel.reason=reason
+            if clear:
+                panel.values=[]
+                panel.latest=None
 
     try:
-        while True:
-            buf.extend(port.read(max(1, min(port.in_waiting, 8192))))
-            now = time.monotonic()
-            if now - begin >= 1:
-                hz = frames / (now - begin)
-                frames = 0
-                begin = now
-                out.flush()
-            if now - last > 0.06:
-                stable = 0
-                with panel.lock:
-                    panel.ready = False
-                    panel.stop()
-                    panel.values = []
-                    panel.reason = "STM32 수신 대기"
-                    panel.info = "입력 잠금"
-                if active:
-                    bridge.publish(
-                        0, dict(reason="timeout", control_ready=False), False
-                    )
-                    active = False
-                    raw = Raw()
-                    bridge.reset()
-            for packet in extract(buf):
-                if packet[1] != 4:
-                    raise RuntimeError("BR25 v4 required")
-                frames += 1
-                last = now
-                d = dict(zip(CSV_COLUMNS, row(packet, time.time())))
-                if d["command_count"] != ack_count:
+        while not duration or time.monotonic()-first < duration:
+            now=time.monotonic()
+            # Do not leave a latched drive active when the reader falls behind.
+            if port.in_waiting > 8192:
+                disable("STM32 backlog")
+                if panel.drive: send(0)
+                port.reset_input_buffer()
+                buf.clear()
+                estimator.invalidate("serial backlog discarded")
+                output.set(estimator.packet(time.time_ns()))
+                last_identity=None
+            buf.extend(port.read(max(1,min(port.in_waiting,8192))))
+            now=time.monotonic()
+            wall_ns=time.time_ns()
+            mono_ns=time.monotonic_ns()
+            if abs((wall_ns-prev_wall)-(mono_ns-prev_mono))>50_000_000:
+                disable("host clock adjusted")
+                estimator.invalidate("host clock adjusted")
+                output.set(estimator.packet(wall_ns))
+                last_identity=None
+            prev_wall,prev_mono=wall_ns,mono_ns
+            if now-begin>=1:
+                hz=frames/(now-begin)
+                frames=0
+                begin=now
+            if not had_rx or now-last_rx>.06:
+                disable("STM32 수신 대기")
+                if estimator.last is not None or now-last_status>=.1:
+                    estimator.invalidate("STM32 timeout")
+                    output.set(estimator.packet(wall_ns))
+                    last_status=now
+                last_identity=None
+            packets=list(extract(buf))
+            rows=[dict(zip(CSV_COLUMNS,row(pkt,wall_ns/1e9))) for pkt in packets]
+            for d,recv_ns in zip(rows,batch_stamps(rows,wall_ns)):
+                if d["wire_version"]!=4:
+                    disable("BR25 v4 required")
+                    estimator.invalidate("unsupported firmware")
+                    output.set(estimator.packet(wall_ns))
+                    continue
+                identity=(d["sequence"],d["frame_time_us"])
+                if identity==last_identity:
+                    continue
+                last_identity=identity
+                last_rx=now
+                had_rx=True
+                frames+=1
+                d["host_time_s"]=recv_ns/1e9
+                if d["command_count"]!=ack_count:
                     if ack_count is not None:
-                        last_ack = now
-                    ack_count = d["command_count"]
-                rx = NAMES.get(d["received_key_mask"], "?")
-                applied = NAMES.get(d["control_key_mask"], "?")
-                sample = None
-                try:
-                    sample = raw.step(d)
-                except (ValueError, OverflowError):
-                    raw = Raw()
-                valid = sample is not None
-                if valid:
-                    ns, state = sample
-                    if not active:
-                        segment += 1
-                        last_pub = -1
-                        active = True
-                    if ns // 10000000 != last_pub:
-                        last_pub = ns // 10000000
-                        state.update(
-                            depth_m=panel.depth.meters(),
-                            clock="br1_mcu_unwrapped",
-                            clock_synchronized=False,
-                            replay=False,
-                            control_ready=False,
-                            tx_key=NAMES[sent],
-                            applied_key=applied,
-                        )
-                        bridge.publish(ns, state, True)
-                elif active:
-                    bridge.publish(
-                        0, dict(reason="invalid telemetry", control_ready=False), False
-                    )
-                    active = False
-                    bridge.reset()
-                x = sample[1]["mppi_state"] if valid else [None] * 5
-                writer.writerow(
-                    [NAMES[sent], rx, applied, int(valid), segment]
-                    + x
-                    + [d[k] for k in CSV_COLUMNS]
-                    + [panel.depth.meters()]
-                )
-                hard_ok = (
-                    valid
-                    and d["odrive_status"] == 8
-                    and d["contact_state"] == 0
-                    and d["imu_init_stage"] == 4
-                    and not d["bench_zero_torque_only"]
+                        last_ack=now
+                    ack_count=d["command_count"]
+                p=estimator.feed(d,recv_ns,wall_ns)
+                if p is None:
+                    continue
+                p["rx_hz"]=hz
+                p["tx_key"]=NAMES[sent]
+                p["applied_key"]=NAMES.get(d["control_key_mask"],"?")
+                p["logging_dropped"]=recorder.dropped
+                rx=NAMES.get(d["received_key_mask"],"?")
+                # No ROS/CSV output call blocks here.
+                output.set(p,d)
+                recorder.add(d,p,NAMES[sent],rx,p["applied_key"],recv_ns/1e9)
+                x=p["mppi_state"] or [None]*5
+                # Preserve previous dashboard limits; never use map or depth to authorize motion.
+                hard_ok=(p["estimate_valid"]
+                    and d["odrive_status"]==8 and d["contact_state"]==0
+                    and d["imu_init_stage"]==4 and not d["bench_zero_torque_only"]
                     and not d["landing_recovery_active"]
-                    and (
-                        not panel.drive
-                        or (now - last_ack < 0.08 and d["keyboard_link_alive"] == 1)
-                    )
-                )
-                ok = (hard_ok and abs(d["corrected_pitch_deg"]) < 8
-                      and abs(x[3]) < 0.35 and abs(x[4]) < 2.0)
-                if not ok:
-                    stable = 0
-                elif not stable:
-                    stable = now
+                    and (not panel.drive or (now-last_ack<.08 and d["keyboard_link_alive"]==1))
+                    and 0 <= wall_ns-p["stamp_ns"] <= 60_000_000)
+                ok=(hard_ok and abs(d["corrected_pitch_deg"])<8
+                    and abs(x[3])<.35 and abs(x[4])<2.0)
+                if not ok: stable=0.
+                elif not stable: stable=now
                 with panel.lock:
-                    panel.updated = now
-                    panel.latest = d
-                    panel.ready = bool(stable and now - stable >= 0.4)
-                    if not hard_ok:
-                        panel.stop()
-                    elif not panel.ready:
-                        panel.pause()
-                    panel.reason = f"입력 잠금 · ctrl={d['control_state']} odrive={d['odrive_status']} valid={d['state_valid']} link={d['keyboard_link_alive']} contact={d['contact_state']} stop={d['stop_reason']}"
-                    if panel.paused:
-                        panel.reason = "주행 일시 정지 · 안정화 후 새 WASD 입력 필요 · " + panel.reason
-                    panel.info = f"송신 {NAMES[sent]}　STM32 수신 {rx}　제어 적용 {applied}　구간 {segment}"
-                    panel.values = [
-                        v if v is not None and math.isfinite(v) else None
-                        for v in x
-                        + [
-                            d["corrected_pitch_deg"] if d["imu_data_valid"] else None,
-                            (
-                                d["left_wheel_rate_rad_s"]
-                                if d["left_encoder_fresh"]
-                                else None
-                            ),
-                            (
-                                d["right_wheel_rate_rad_s"]
-                                if d["right_encoder_fresh"]
-                                else None
-                            ),
-                            hz,
-                        ]
-                    ]
-            now = time.monotonic()
+                    panel.updated=now
+                    panel.latest=d
+                    panel.ready=bool(stable and now-stable>=.4)
+                    if not hard_ok: panel.stop()
+                    elif not panel.ready: panel.stop(recover=True)
+                    panel.reason=(f"ctrl={d['control_state']} odrive={d['odrive_status']} "
+                                  f"state={d['state_valid']} stop={d['stop_reason']} "
+                                  f"pose={p['reason']}")
+                    if panel.paused: panel.reason="주행 일시 정지 · "+panel.reason
+                    panel.info=(f"송신 {NAMES[sent]}　STM32 수신 {rx}　적용 {p['applied_key']}　"
+                                f"epoch {p['frame_epoch']}　pose {'VALID' if p['valid'] else 'INVALID'}　"
+                                f"CSV drop {recorder.dropped}")
+                    if recorder.error: panel.info+="　CSV ERROR: "+recorder.error
+                    if output.error: panel.info+="　OUTPUT ERROR: "+output.error
+                    panel.values=[*x,
+                        d["corrected_pitch_deg"] if d["imu_data_valid"] else None,
+                        d["left_wheel_rate_rad_s"] if d["left_encoder_fresh"] else None,
+                        d["right_wheel_rate_rad_s"] if d["right_encoder_fresh"] else None,
+                        hz, math.degrees(p["roll"]) if p["roll"] is not None else None]
+                    panel.values=[v if v is not None and math.isfinite(v) else None for v in panel.values]
+                latest=p
+            now=time.monotonic()
             with panel.lock:
-                mask = panel.command(now)
-            if panel.drive and (now >= next_tx or mask != sent):
+                mask=panel.command(now)
+            if panel.drive and (now>=next_tx or mask!=sent):
                 send(mask)
-                next_tx = now + 0.01
+                next_tx=now+.01
     finally:
+        disable("closed")
         if panel.drive:
             for _ in range(4):
                 try:
                     send(0)
-                except OSError:
+                except (OSError,ValueError):
                     break
-                time.sleep(0.01)
-        bridge.publish(0, dict(reason="closed", control_ready=False), False)
+                time.sleep(.01)
+        estimator.invalidate("closed")
+        output.set(estimator.packet(time.time_ns()))
 
 
 def main():
-    if sys.argv[1:] == ["--camera-worker"]:
-        sys.exit(camera_worker())
-    if sys.argv[1:] == ["--depth-check"]:
-        sys.exit(camera_worker(check=True))
-    import serial
-
+    import sys
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--drive",action="store_true",help="explicit browser arm required")
+    p.add_argument("--serial",default="/dev/ttyACM0")
+    p.add_argument("--no-ros",action="store_true",help="disable ROS output")
+    p.add_argument("--no-camera",action="store_true",help=argparse.SUPPRESS)
+    p.add_argument("--pose-topic",default="/br1/pose")
+    p.add_argument("--udp-port",type=int,default=15001,help="0 disables legacy UDP monitor")
+    p.add_argument("--text",action="store_true",help="terminal JSON including all raw telemetry")
+    p.add_argument("--no-web",action="store_true")
+    p.add_argument("--interval",type=float,default=1.0,help="terminal display interval seconds")
+    p.add_argument("--no-log",action="store_true")
+    p.add_argument("--log-hz",type=float,default=200)
+    p.add_argument("--rotate-mib",type=int,default=64)
+    p.add_argument("--duration",type=float,default=0,help="seconds, 0 continuous")
+    p.add_argument("--roll-zero-deg",type=float,default=0.)
+    p.add_argument("--demo",action="store_true",help="PC synthetic, no ROS/UDP/serial/motor")
+    a=p.parse_args()
+    if a.drive and (a.demo or a.no_web): p.error("--drive requires real hardware and browser")
+    if not 0<=a.udp_port<=65535 or not 0<a.log_hz<=200 or not 1<=a.rotate_mib<=1024:
+        p.error("bad output settings")
+    if not math.isfinite(a.interval) or a.interval<.1: p.error("display interval must be >=0.1s")
+    if not math.isfinite(a.duration) or a.duration<0: p.error("bad duration")
     protocol_self_test()
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument(
-        "--drive", action="store_true", help="allow WASD after explicit browser enable"
-    )
-    p.add_argument("--serial", default="/dev/ttyACM0")
-    p.add_argument(
-        "--no-camera",
-        action="store_true",
-        help="disable Dashboard RealSense worker"
-    )
-    a = p.parse_args()
-    token = secrets.token_urlsafe(24)
-    path = Path(__file__).resolve().parents[1] / "runs" / f"wasd_{time.time_ns()}.csv"
-    path.parent.mkdir(exist_ok=True)
+    if not a.demo:
+        try: import serial
+        except ImportError: p.error("Install pyserial in Jetson Python environment")
+    token=secrets.token_urlsafe(24)
+    panel=Panel(a.drive,a.demo)
+    estimator=Estimator(roll_zero_deg=a.roll_zero_deg)
+    def finish(*_): raise KeyboardInterrupt
+    for sig in (signal.SIGTERM,getattr(signal,"SIGHUP",signal.SIGTERM)):
+        signal.signal(sig,finish)
+    from contextlib import ExitStack
+    with ExitStack() as stack:
+        if a.demo:
+            from br1_state_fixture import DemoPort
+            port=DemoPort()
+            print("SYNTHETIC DEMO — no hardware/ROS/UDP",flush=True)
+        else:
+            port=stack.enter_context(serial.Serial(a.serial,DEFAULT_BAUD,timeout=.003,
+                                                  write_timeout=.018,exclusive=True))
+        output=Output(ros=not(a.no_ros or a.demo),udp_port=0 if a.demo else a.udp_port,
+                      text=a.text,demo=a.demo,text_interval=a.interval,topic=a.pose_topic)
+        stack.callback(output.close)
+        recorder=Recorder(Path(__file__).resolve().parents[1]/"runs",
+                          enabled=not(a.no_log or a.demo),log_hz=a.log_hz,rotate_mib=a.rotate_mib)
+        stack.callback(recorder.close)
+        if recorder.enabled: print("CSV",recorder.path,flush=True)
+        if not a.no_web:
+            web=stack.enter_context(server(panel,token))
+            web_thread=threading.Thread(target=web.serve_forever,daemon=True)
+            web_thread.start()
+            stack.callback(web.shutdown)
+            print(f"http://127.0.0.1:{PORT}/#{token}",flush=True)
+        print(f"STATE v2 — direct ROS: {not(a.no_ros or a.demo)} topic={a.pose_topic}; "
+              f"drive={a.drive}; serial={a.serial if not a.demo else 'demo'}",flush=True)
+        try: run(port,panel,estimator,output,recorder,a.duration)
+        except KeyboardInterrupt: pass
 
-    def finish(*args):
-        raise KeyboardInterrupt
 
-    for sig in (signal.SIGHUP, signal.SIGTERM):
-        signal.signal(sig, finish)
-    with camera(enabled=not a.no_camera) as depth:
-        panel = Panel(a.drive, depth)
-        with closing(Bridge()) as bridge, server(panel, token) as web, serial.Serial(
-            a.serial, DEFAULT_BAUD, timeout=0.003, write_timeout=0.018, exclusive=True
-        ) as port, path.open("x", newline="") as out:
-            threading.Thread(target=web.serve_forever, daemon=True).start()
-            print("CSV", path)
-            print(f"http://127.0.0.1:{PORT}/#{token}", flush=True)
-            try:
-                run(port, panel, bridge, out)
-            except KeyboardInterrupt:
-                pass
-
-
-if __name__ == "__main__":
+if __name__=="__main__":
     main()

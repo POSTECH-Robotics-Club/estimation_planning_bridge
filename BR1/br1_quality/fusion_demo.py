@@ -14,7 +14,12 @@ def transform(points,translation,pose):
     x,y,yaw,roll,pitch=pose
     return (points+translation)@rot(roll,pitch,yaw).T+[x,y,WHEEL]
 def depth_points(image,fx,fy,cx,cy):
-    v,u=np.indices(image.shape); z=image; m=np.isfinite(z)&(z>=.3)&(z<=3)
+    stride = 2
+    z = image[::stride, ::stride]
+    v, u = np.indices(z.shape)
+    v = v * stride
+    u = u * stride
+    m = np.isfinite(z)&(z>=.3)&(z<=3)
     return np.column_stack(((u[m]-cx)*z[m]/fx,(v[m]-cy)*z[m]/fy,z[m]))@OPT.T
 def raycast(origin,directions,boxes):
     # Ray/AABB intersections, plus ground plane; directions need not be normalized.
@@ -49,7 +54,7 @@ class Grid:
         ij=ij[((ij>=0)&(ij<N)).all(axis=1)]; i,j=ij.T
         self.occ[j,i]=100; self.seen[j,i]=stamp; self.mask[j,i]|=bit
     def snapshot(self,stamp,seq):
-        age=np.where(self.seen<0,65535,np.clip((stamp-self.seen)//1000000,0,65534)).astype(np.uint16)
+        age=np.where((self.seen<0)|((stamp-self.seen)//1000000>65534),65535,np.clip((stamp-self.seen)//1000000,0,65534)).astype(np.uint16)
         mask=self.mask.copy(); mask[(self.seen>=0)&(self.seen<stamp)]|=8
         return dict(occupancy=self.occ.copy(),age_ms=age,observation_mask=mask,origin_x=self.origin[0]*RES,origin_y=self.origin[1]*RES,resolution=RES,width=N,height=N,origin_yaw=0.,schema_version=1,stamp_ns=stamp,sequence=seq,frame_id='odom',frame_epoch=0,valid=True)
 def simulate(pose,boxes):

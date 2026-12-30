@@ -250,6 +250,11 @@ def main():
     try:
         while rclpy.ok():
             rclpy.spin_once(node,timeout_sec=.01)
+            drain_start = time.monotonic()
+            for _ in range(64):
+                if time.monotonic() - drain_start > .020:
+                    break
+                rclpy.spin_once(node,timeout_sec=0)
             if time.monotonic()-report>.5:
                 now=time.time_ns()
                 ok=len(p.poses.samples)>=2 and fresh(now,p.poses.samples[-1][0])

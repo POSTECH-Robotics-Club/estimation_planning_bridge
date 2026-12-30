@@ -1,0 +1,11 @@
+prefix=/home/pandora/ydlidar_br1_test
+exec_prefix=${prefix}
+libdir=${exec_prefix}/lib
+includedir=${prefix}/include
+
+Name: YDLIDAR_SDK
+Description: 
+Version: 1.2.20
+Cflags:   -I/home/pandora/ydlidar_br1_test/include/src -I/home/pandora/ydlidar_br1_test/include
+Libs: -L${libdir}  -lpthread -lrt -lydlidar_sdk
+

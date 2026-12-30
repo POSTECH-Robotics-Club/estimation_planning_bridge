@@ -14,7 +14,12 @@ def transform(points,translation,pose):
     x,y,yaw,roll,pitch=pose
     return (points+translation)@rot(roll,pitch,yaw).T+[x,y,WHEEL]
 def depth_points(image,fx,fy,cx,cy):
-    v,u=np.indices(image.shape); z=image; m=np.isfinite(z)&(z>=.3)&(z<=3)
+    stride = 2
+    z = image[::stride, ::stride]
+    v, u = np.indices(z.shape)
+    v = v * stride
+    u = u * stride
+    m = np.isfinite(z)&(z>=.3)&(z<=3)
     return np.column_stack(((u[m]-cx)*z[m]/fx,(v[m]-cy)*z[m]/fy,z[m]))@OPT.T
 def raycast(origin,directions,boxes):
     # Ray/AABB intersections, plus ground plane; directions need not be normalized.

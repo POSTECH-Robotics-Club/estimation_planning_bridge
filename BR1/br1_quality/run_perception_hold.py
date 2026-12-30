@@ -1,13 +1,15 @@
 """Read-only experimental sensor bridge. Never issues motor commands."""
 from bisect import bisect_left
 import threading
-from quality import Report, annotate, inspect_map, fresh, output_row
+from quality import Report, annotate, inspect_map, fresh, output_row, save_json
 import argparse, json, time, math
 from pathlib import Path
 from collections import deque
 import numpy as np
 from fusion_demo import transform, depth_points, rot, N, RES
-from tracking_demo import EvidenceGrid, Tracker, cluster
+from tracking_demo import EvidenceGrid
+from dynamic_tracking import MotionTracker
+from depth_evidence import free_height_bands,ALL_BANDS,HEIGHT_EDGES
 from stage3 import header, publish, validate
 
 class PoseBuffer:
@@ -61,9 +63,11 @@ class DepthHold:
         current_lidar=(s['observation_mask']&9)==1
         # Preserve newer LiDAR timestamps on overlapping cells.
         newer=mask & ((s['occupancy']!=100)|(s['age_ms']>age))
-        s['age_ms'][newer]=max(0,min(age,65534))
+        s['age_ms'][newer]=65535 if age>65534 else max(0,age)
         s['occupancy'][mask]=100
+        s['observation_mask'][mask & ~current_lidar]=2
         s['observation_mask'][mask]|=2
+        s['observation_mask'][mask]&=np.uint8(251)
         if not fresh:
             s['observation_mask'][mask & ~current_lidar]|=8
         s.update(depth_mode='LIVE' if fresh else ('HOLD' if self.stamp is not None else 'WAIT'),
@@ -72,7 +76,7 @@ class DepthHold:
                  depth_held_mask=mask & ~current_lidar & (not fresh))
 
 class Pipeline:
-    def __init__(self): self.poses=PoseBuffer(); self.grid=EvidenceGrid(); self.tracker=Tracker(); self.epoch=None; self.seq=0; self.hold=DepthHold()
+    def __init__(self): self.poses=PoseBuffer(); self.grid=EvidenceGrid(); self.fused_grid=EvidenceGrid(); self.tracker=MotionTracker(); self.epoch=None; self.seq=0; self.hold=DepthHold()
     def scan(self,ranges,angle_min,increment,stamp,beam_ns,translation,yaw=-90):
         out=[]
         for i,r in enumerate(ranges):
@@ -82,14 +86,22 @@ class Pipeline:
         return np.asarray(out).reshape(-1,3)
     def depth(self,image,intrinsics,stamp,translation):
         return transform(depth_points(image,*intrinsics),np.asarray(translation),self.poses.at(stamp))
-    def update(self,stamp,lp,dp,lidar_stamp=None,depth_stamp=None):
+    def update(self,stamp,lp,dp,lidar_stamp=None,depth_stamp=None,depth_image=None,depth_intrinsics=None):
         pose=self.poses.at(stamp)
-        if self.epoch!=self.poses.epoch: self.grid=EvidenceGrid(); self.tracker=Tracker(); self.epoch=self.poses.epoch; self.hold=DepthHold()
+        if self.epoch!=self.poses.epoch: self.grid=EvidenceGrid(); self.fused_grid=EvidenceGrid(); self.tracker=MotionTracker(); self.epoch=self.poses.epoch; self.hold=DepthHold()
         fresh=self.hold.observe(depth_stamp,dp,stamp)
         dp=self.hold.cloud if fresh else np.empty((0,3))
         self.grid.move(*pose[:2]); self.grid.update([(lp,1)],np.zeros((N,N),bool),stamp)
-        tracks=self.tracker.update(cluster(np.vstack([lp,dp])),stamp); self.seq+=1
-        s=self.grid.snapshot(stamp,self.seq); s.update(header(stamp,self.seq,False,self.epoch)); s['dynamic_id']=np.full((N,N),-1,np.int32)
+        self.fused_grid.move(*pose[:2])
+        bands=np.zeros((N,N),np.uint16)
+        evaluated=bool(fresh and depth_image is not None and depth_intrinsics is not None)
+        if evaluated:
+            bands=free_height_bands(depth_image,depth_intrinsics,self.poses.at(depth_stamp),
+                                    [.0255,.0175,.0205],self.fused_grid.origin)
+        free=bands==ALL_BANDS
+        self.fused_grid.update([(lp,1)],free,stamp,free_stamp=depth_stamp)
+        tracks=self.tracker.update(lp,dp,stamp,depth_stamp if fresh else None); self.seq+=1
+        s=self.fused_grid.snapshot(stamp,self.seq); s.update(header(stamp,self.seq,False,self.epoch)); s['dynamic_id']=np.full((N,N),-1,np.int32)
         t=dict(header(stamp,self.seq,False,self.epoch),obstacles=tracks)
         h=dict(header(stamp,self.seq,False,self.epoch),lidar_valid=lidar_stamp is not None,depth_valid=fresh,pose_transform_valid=True,tracking_valid=False,lidar_last_measurement_ns=lidar_stamp,depth_last_measurement_ns=self.hold.stamp,error_code=0,simulation=False)
         s["robot_x"] = float(pose[0])
@@ -97,8 +109,17 @@ class Pipeline:
         s["robot_yaw"] = float(pose[2])
         s["robot_roll"] = float(pose[3])
         s["robot_pitch"] = float(pose[4])
-        s["lidar_occupancy"] = s["occupancy"].copy()
+        s["lidar_occupancy"] = self.grid.occ.copy()
+        s["free_height_mask"] = bands
+        s["height_band_edges_m"] = HEIGHT_EDGES.astype(np.float32)
+        s["height_mask_evaluated"] = evaluated
+        s["height_mask_stamp_ns"] = np.int64(depth_stamp if evaluated else -1)
+        # Free-height mask describes this fresh observation, not unseen columns.
         self.hold.overlay(s,self.grid.origin,fresh)
+        s['dynamic_id']=self.tracker.labels(s,lp,dp,stamp,depth_stamp if fresh else None,tracks)
+        h['tracking_diagnostic_available']=True
+        h['free_height_evaluated']=evaluated
+        h['dynamic_label_count']=int(np.count_nonzero(s['dynamic_id']>=0))
         annotate(s,h)
         return s,t,h
 
@@ -106,6 +127,7 @@ class Pipeline:
 class Camera:
     def __init__(self):
         self.count=0
+        self.matched_frame=None
         self.frames=deque(maxlen=24)
         self.lock=threading.Lock()
         self.stop=threading.Event()
@@ -150,6 +172,7 @@ class Camera:
             self.stop.wait(2)
 
     def match(self,p,end):
+        self.matched_frame=None
         with self.lock:
             frames=list(self.frames)
         for stamp,image,k in sorted(frames,key=lambda v:v[0],reverse=True):
@@ -157,7 +180,9 @@ class Camera:
             if p.hold.stamp is not None and stamp<=p.hold.stamp: continue
             try: points=p.depth(image,k,stamp,[.0255,.0175,.0205])
             except ValueError: continue
-            if len(points): return stamp,points
+            if len(points):
+                self.matched_frame=(image,k)
+                return stamp,points
         return None,np.empty((0,3))
 
 
@@ -166,7 +191,10 @@ def main():
     ap.add_argument('--live',action='store_true',required=True)
     ap.add_argument('--pose-topic',default='/br1/pose')
     ap.add_argument('--output',type=Path,default=Path('runs/perception_stage4.npz'))
+    ap.add_argument('--no-free',action='store_true',help='disable expensive experimental depth-column checks')
+    ap.add_argument('--free-hz',type=float,default=2.,help='maximum fresh depth coverage checks per second')
     a=ap.parse_args()
+    if not math.isfinite(a.free_hz) or a.free_hz<=0: ap.error('--free-hz must be positive')
     import rclpy
     from sensor_msgs.msg import LaserScan
     from std_msgs.msg import String
@@ -203,17 +231,37 @@ def main():
     worker=threading.Thread(target=cam.run,daemon=True)
     worker.start()
     last=0
+    last_free=0
+    def health_wait(code):
+        now=time.time_ns()
+        with cam.lock:
+            capture=cam.frames[-1][0] if cam.frames else None
+        save_json(stats.root/'perception_health.json',dict(
+            status_time_ns=now,stamp_ns=previous[2] if previous else None,
+            sequence=previous[1] if previous else None,frame_id='odom',
+            frame_epoch=p.poses.epoch,valid=False,lidar_valid=bool(fresh(now,last_scan)),
+            depth_valid=False,pose_transform_valid=False,tracking_valid=False,
+            pose_input_fresh=bool(p.poses.samples and fresh(now,p.poses.samples[-1][0])),
+            depth_input_fresh=bool(fresh(now,capture)),
+            lidar_last_measurement_ns=last_scan,depth_last_measurement_ns=p.hold.stamp,
+            depth_last_capture_ns=capture,error_code=code,diagnostic_only=True))
     report=time.monotonic()
     recent=deque(maxlen=100)
     try:
         while rclpy.ok():
             rclpy.spin_once(node,timeout_sec=.01)
+            drain_start = time.monotonic()
+            for _ in range(64):
+                if time.monotonic() - drain_start > .020:
+                    break
+                rclpy.spin_once(node,timeout_sec=0)
             if time.monotonic()-report>.5:
                 now=time.time_ns()
                 ok=len(p.poses.samples)>=2 and fresh(now,p.poses.samples[-1][0])
                 code=128 | (0 if ok else 2) | (0 if fresh(now,last_scan) else 1)
                 stats.write(code,scan_count=received,camera_count=cam.count,pose_count=len(p.poses.samples),
                             detail=f'scans={len(scans)} poses={len(p.poses.samples)}')
+                health_wait(code)
                 report=time.monotonic()
             if not scans or len(p.poses.samples)<2: continue
             ready=[r for r in scans if last<r[0]<=p.poses.samples[-1][0]]
@@ -226,24 +274,31 @@ def main():
                 lp=p.scan(m.ranges,m.angle_min,m.angle_increment,stamp,step,[.0009,-.0016,.265])
                 if not len(lp): raise ValueError('empty scan')
                 ds,dp=cam.match(p,end)
-                s,t,h=p.update(end,lp,dp,stamp,ds)
+                evaluate=cam.matched_frame is not None and not a.no_free and end-last_free>=1e9/a.free_hz
+                im,k=cam.matched_frame if evaluate else (None,None)
+                if evaluate: last_free=end
+                s,t,h=p.update(end,lp,dp,stamp,ds,im,k)
                 if time.time_ns()-end>300_000_000: raise ValueError('processing delay')
                 errors=inspect_map(s,t,h,time.time_ns(),previous)
                 if errors:
                     stats.write(64,detail=','.join(errors),schema='FAIL')
+                    health_wait(64)
                     continue
                 writing=time.perf_counter_ns()
                 publish(a.output,s,t,h)
                 previous=(p.epoch,p.seq,end)
+                save_json(stats.root/'perception_health.json',dict(h,status_time_ns=time.time_ns()))
                 output_row(stats,s,h,start,writing,scan_count=received,camera_count=cam.count,pose_count=len(p.poses.samples))
                 report=time.monotonic()
                 recent.append(h['depth_valid'])
                 print('diagnostic',s['sequence'],len(lp),len(dp),s['depth_mode'],
                       'depth_age_ms',s['depth_age_ms'],'fresh',sum(recent),'/',len(recent),flush=True)
             except (ValueError,OverflowError) as e:
-                stats.write(32 | (2 if 'pose' in str(e) else 0) | (16 if 'stale' in str(e) or 'delay' in str(e) else 0),detail=str(e))
+                code=32 | (2 if 'pose' in str(e) else 0) | (16 if 'stale' in str(e) or 'delay' in str(e) else 0)
+                stats.write(code,detail=str(e)); health_wait(code)
     except KeyboardInterrupt: pass
     finally:
+        health_wait(128)
         stats.close()
         cam.stop.set()
         worker.join(3)

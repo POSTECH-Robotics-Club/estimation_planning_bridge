@@ -1,0 +1,2 @@
+# ROS2 Humble rclpy/std_msgs come from /opt/ros/humble, not pip.
+pyserial>=3.5,<4

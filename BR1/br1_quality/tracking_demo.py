@@ -6,12 +6,16 @@ from fusion_demo import Grid, simulate, RES, N
 import time
 
 class EvidenceGrid(Grid):
-    def update(self, hits, free_cells, stamp):
+    def update(self, hits, free_cells, stamp, free_stamp=None):
         # free_cells must be independently certified full-height observations.
         free=np.asarray(free_cells,dtype=bool)
         if free.shape!=self.occ.shape: raise ValueError('free shape')
-        self.occ[free]=0; self.seen[free]=stamp; self.mask[free]=6
-        for points,bit in hits: self.add(points,bit,stamp)
+        self.occ[free]=0; self.seen[free]=stamp if free_stamp is None else free_stamp; self.mask[free]=6
+        for points,bit in hits:
+            self.add(points,bit,stamp)
+            # Occupied evidence supersedes prior full-height free evidence.
+            m=(self.occ==100)&(self.seen==stamp)&((self.mask&4)!=0)
+            self.mask[m]=bit
         expired=(self.occ==0)&(stamp-self.seen>500_000_000)
         self.occ[expired]=-1; self.seen[expired]=-1; self.mask[expired]=0
 

@@ -1,4 +1,5 @@
 """Diagnostic costmap consuming only validated, monotonically newer grid snapshots."""
+import argparse
 import json
 import os
 import time
@@ -7,13 +8,14 @@ from pathlib import Path
 import numpy as np
 from quality import Report, fresh, inspect_map, output_row
 from costmap import build_costmap
+from dynamic_costmap import build_dynamic
 
 def load(path):
     with np.load(path,allow_pickle=False) as f:
         s=dict(f)
     return s,json.loads(s['tracks_json'].item()),json.loads(s['health_json'].item())
 
-def process(src,dst,report,previous):
+def process(src,dst,report,previous,predict=False):
     s,t,h=load(src)
     key=tuple(int(s[k]) for k in ('frame_epoch','sequence','stamp_ns'))
     if not fresh(time.time_ns(),key[2]):
@@ -30,16 +32,22 @@ def process(src,dst,report,previous):
     s.update(build_costmap(s['occupancy'],float(s['resolution'])))
     if 'lidar_occupancy' in s:
         s.update({'lidar_'+k:v for k,v in build_costmap(s['lidar_occupancy'],float(s['resolution'])).items()})
+    if predict: s.update(build_dynamic(s,t['obstacles']))
     writing=time.perf_counter_ns()
     tmp=dst.with_suffix('.tmp')
-    with tmp.open('wb') as f:
-        np.savez_compressed(f,**s)
+    # Store prediction tensors without deflate: avoid repeated multi-MB CPU compression.
+    # Other keys retain the compact format; np.load handles both transparently.
+    with zipfile.ZipFile(tmp,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=1) as z:
+        for k,v in s.items():
+            mode=zipfile.ZIP_STORED if k in ('dynamic_cost_volume','dynamic_total_cost') else zipfile.ZIP_DEFLATED
+            with z.open(k+'.npy','w',force_zip64=True) as f:
+                np.lib.format.write_array(f,np.asanyarray(v),allow_pickle=False)
     if not fresh(time.time_ns(),key[2]):
         tmp.unlink()
         report.write(16,detail='expired before costmap output')
         return previous
     os.replace(tmp,dst)
-    output_row(report,s,h,start,writing)
+    output_row(report,s,h,start,writing,detail=f"dynamic={sum(bool(q.get('motion_candidate')) for q in t['obstacles'])} labeled={np.count_nonzero(s['dynamic_id']>=0)}")
     return key
 
 def initialize(src,dst,report):
@@ -61,6 +69,9 @@ def initialize(src,dst,report):
     return token
 
 def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--predict',action='store_true',help='optional 80-step experimental risk volume')
+    args=parser.parse_args()
     src=Path('runs/perception_stage4.npz')
     dst=src.with_name('perception_costmap.npz')
     report=Report(src.parent/'quality','costmap')
@@ -74,7 +85,7 @@ def main():
                 current=(info.st_ino,info.st_mtime_ns)
                 if current!=token:
                     token=current
-                    previous=process(src,dst,report,previous)
+                    previous=process(src,dst,report,previous,args.predict)
                     last=time.monotonic()
                 elif time.monotonic()-last>.5:
                     report.write(128|16,detail='no new stage4 file')

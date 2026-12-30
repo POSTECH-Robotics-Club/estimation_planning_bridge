@@ -57,7 +57,7 @@ def step(g,tr,k,start):
 def publish(path,s,t,h):
     # Single atomic snapshot avoids mixed sequence across files. NPZ is offline IPC only.
     tmp=path.with_suffix('.tmp'); path.parent.mkdir(parents=True,exist_ok=True)
-    with tmp.open('wb') as f: np.savez_compressed(f,**s,tracks_json=json.dumps(t),health_json=json.dumps(h))
+    with tmp.open('wb') as f: np.savez(f,**s,tracks_json=json.dumps(t),health_json=json.dumps(h))
     os.replace(tmp,path)
 
 def receive(path):
