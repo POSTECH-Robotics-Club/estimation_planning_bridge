@@ -101,8 +101,7 @@ cd ~/BR1_MPPI
 source .venv_perception/bin/activate
 python -u perception/br1_hold_view.py --input runs/perception_costmap.npz
 ```
-<img width="1877" height="872" alt="image" src="https://github.com/user-attachments/assets/4d380ceb-f979-4f42-940b-90b44931b77d" />
-
+<img width="1414" height="888" alt="image" src="https://github.com/user-attachments/assets/e6406cb2-f455-4117-b379-0dcb4b7dca15" />
 
 
 Windows 브라우저에서 [http://127.0.0.1:8769/](http://127.0.0.1:8769/)를 연다.
