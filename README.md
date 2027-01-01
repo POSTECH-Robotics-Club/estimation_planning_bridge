@@ -364,36 +364,3 @@ Dashboard 종료만으로 STM32 밸런싱이나 모터 토크가 해제되지는
 PC에서 팀 S4 실험 데이터와 비교했을 때 4,849개 출력 시각 일치, 12상태 최대 절대 차 약 5.31e-6. 실기 단일 상태 메시지의 누적 카운터와 시간 지표는 확인됐으나 실제 ROS 발행 주파수, 정확도 및 제어 안정성을 보증하지 않는다. 기존 CSV 전달과 관측 lag가 있으므로 제어용 실시간 스트림으로 승인되지 않았다.
 
 상세 실험 근거는 `BR1/team_estimation/evidence/`에 포함한다. 전체 원본 160 MB 압축과 반복 실험 로그는 배포본에 넣지 않는다.
-
-## 14. GitHub 업로드
-
-Windows PowerShell에서 실행한다. ZIP을 0-2 방식으로 해제한 후 저장소 루트 README와 PC/Jetson용 팀 런타임만 추가한다.
-
-```powershell
-cd C:\estimation_planning_bridge
-git status
-git remote -v
-git add -- README.md BR1/team_estimation Jetson_Source/BR1_MPPI/team_estimation
-git status --short
-```
-
-모델의 `.npz` 및 `.plan`이 기존 ignore 규칙에 의해 빠지지 않았는지 확인한다. 누락된 경우 아래처럼 해당 파일만 강제 추가한다.
-
-```powershell
-$roots = @("BR1/team_estimation", "Jetson_Source/BR1_MPPI/team_estimation")
-foreach ($r in $roots) {
-    git add -f -- "$r/vendor/cnn/cnn_h16_weights.npz" "$r/vendor/cnn/cnn_h16_parity.npz" "$r/vendor/cnn/cnn_h16_fp32.plan" "$r/vendor/live/code/cnn_norm.npz"
-}
-git diff --cached --stat
-git status --short
-```
-
-스테이징된 파일이 위 업데이트 대상만인지 확인하고 commit/push 한다.
-
-```powershell
-git commit -m "Integrate verified team UKF-CNN and update execution manual"
-git pull --rebase origin main
-git push origin main
-```
-
-rebase 충돌 발생 시 해결 후 `git rebase --continue` 실행, 완료된 뒤 push한다. 팀원 변경을 삭제하거나 force push 하지 않는다. 팀 원본 압축, 별도 clone, runs CSV 로그, 가상환경 및 대용량 빌드 결과물은 커밋하지 않는다.
