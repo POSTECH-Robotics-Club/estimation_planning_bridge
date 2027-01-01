@@ -1,0 +1,25 @@
+{
+  "calibration_status": "UNVERIFIED_SIMULATION_PARAMETERS_AND_BR1_SIGN_HYPOTHESES",
+  "robot_params": {
+    "body_mass": 1.0685,
+    "wheel_mass": 0.040546,
+    "body_pitch_inertia": 0.0048402,
+    "wheel_axle_inertia": 0.000032352,
+    "com_height": 0.0828,
+    "wheel_radius": 0.05855,
+    "linear_damping": 0.02,
+    "pitch_damping": 0.002,
+    "slip_time_constant": 0.25
+  },
+  "gyro_std": 0.03,
+  "encoder_velocity_std": 0.03,
+  "pitch_sign": 1,
+  "gyro_pitch_field": "gy_dps",
+  "gyro_pitch_sign": 1,
+  "forward_wheel_signs": [-1, -1],
+  "torque_source": "held",
+  "torque_signs": [-1, -1],
+  "max_gap_s": 0.025,
+  "cnn_imu_axis_matrix": [[1,0,0],[0,1,0],[0,0,1]],
+  "cnn_joint_signs": [1,-1]
+}
