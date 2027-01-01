@@ -1,0 +1,5 @@
+Emulated current host receipt timestamps on team S4 CSV, NumPy backend:
+20 consecutive accepted CNN-output observations collected; actual CNN calls=32 at 20th observation.
+Status OK_SHADOW_CNN, candidate_valid true, control_ready false, frame_id team_shadow_odom.
+12x12 covariance present. mppi_state null.
+This is an offline integration check, not a hardware qualification.

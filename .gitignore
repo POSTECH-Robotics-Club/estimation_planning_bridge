@@ -5,3 +5,12 @@
 # Full Jetson backup - local only
 /Jetson_Backup/
 
+
+/UKF_CNN_Source/
+/BR1/team_estimation/vendor/
+/Jetson_Source/BR1_MPPI/team_estimation/vendor/
+
+/BR1/runs/
+/BR1_State_Current.tar.gz
+/BR1_Team_Estimation_Source.tar.gz
+/UKF_CNN_Source.zip

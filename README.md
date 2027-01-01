@@ -17,27 +17,28 @@ hostname -I
 
 아래 예시는 `pandora@172.27.58.43` 기준이다. 다른 로봇에서는 실제 계정과 IP로 변경한다.
 
-### 0-2. Windows에서 최신 패키지 병합 및 소스코드 업로드
+### 0-2. Windows에서 최신 소스 병합 및 업로드
 
-다운로드 폴더에 `BR1_UKF_CNN_STATE.zip`이 있는 경우 최초 1회 실행한다. Windows 소스와 Jetson 배포본을 함께 갱신한다.
-
-```powershell
-$stage = "$HOME\Downloads\BR1_UKF_CNN_STATE"
-Expand-Archive "$HOME\Downloads\BR1_UKF_CNN_STATE.zip" $stage -Force
-cd C:\estimation_planning_bridge
-Copy-Item "$stage\BR1\ukf_cnn_state" .\BR1 -Recurse -Force
-Copy-Item "$stage\BR1\ukf_cnn_state" .\Jetson_Source\BR1_MPPI -Recurse -Force
-```
-
-기존 Jetson에 새 패키지만 추가하는 경우 전체 업로드 대신 다음 명령을 사용한다.
-
-```powershell
-scp -r .\BR1\ukf_cnn_state pandora@172.27.58.43:~/BR1_MPPI/
-```
-
-전체 소스 배포가 필요한 경우 아래 0-2의 전체 업로드 및 0-3을 진행한다. 단일 패키지만 복사했다면 0-4로 이동한다.
+최신 배포본 `BR1_TEAM_UKF_CNN_RELEASE_20270102.zip`에는 기존 README 업데이트, 실제 팀 H16 CNN/UKF 런타임, 검증 기록 및 Jetson용 동일 소스가 포함된다. 기존 제어 및 센서 코드를 덮어쓰지 않는다.
 
 Windows PowerShell에서 실행한다.
+
+```powershell
+cd C:\estimation_planning_bridge
+Expand-Archive "$HOME\Downloads\BR1_TEAM_UKF_CNN_RELEASE_20270102.zip" -DestinationPath . -Force
+Test-Path .\BR1\team_estimation\h16.py
+Test-Path .\Jetson_Source\BR1_MPPI\team_estimation\run.py
+```
+
+기존 Jetson에 최신 UKF/CNN만 추가하는 경우 (권장):
+
+```powershell
+scp -r .\Jetson_Source\BR1_MPPI\team_estimation pandora@172.27.58.43:~/BR1_MPPI/
+```
+
+위 방식은 기존 Dashboard, STM32, LiDAR, Perception 코드 및 설정을 수정하지 않는다. 단일 패키지를 복사했다면 0-4로 이동한다.
+
+새 로봇에 전체 소스 배포가 필요한 경우 아래 명령 후 0-3으로 진행한다.
 
 ```powershell
 cd C:\estimation_planning_bridge
@@ -83,7 +84,9 @@ ls /opt/ros/humble
 ls ~/BR1_MPPI/.venv_perception/bin/python
 ls ~/ros2_br1_test/install/local_setup.bash
 ls -l /dev/serial/by-id/
-ls ~/BR1_MPPI/ukf_cnn_state/run.py
+ls ~/BR1_MPPI/team_estimation/run.py
+python3 -c "import numpy, scipy; print('numerical libraries OK')"
+command -v cc
 ```
 
 `Jetson_Source`는 소스코드 백업이므로 Python 가상환경 및 빌드 결과물은 포함되지 않을 수 있다. 새로운 Jetson에서는 ROS2 Humble, Python 의존성, RealSense SDK 및 수정된 YDLIDAR SDK/ROS2 드라이버의 설치·재빌드가 필요하다. 기존 빌드가 있더라도 최신 SDK 수정 사항이 반영되었는지 확인한다. STM32 BR25 v4 통신 및 WASD 프로토콜, 시리얼 포트와 센서 장착 파라미터의 호환성을 확인한 후 아래 실행 절차를 진행한다. 최초 T2 실행은 측정 전용 모드로 검증한다.
@@ -99,7 +102,7 @@ ls ~/BR1_MPPI/ukf_cnn_state/run.py
 
 ## 2. Jetson 접속
 
-Windows PowerShell에서 터미널 1~6 및 9를 각각 열고 접속한다.
+Windows PowerShell에서 터미널 1~6, 8, 9를 각각 열고 접속한다.
 
 ```powershell
 ssh pandora@172.27.58.43
@@ -116,41 +119,31 @@ ros2 run ydlidar_ros2_driver ydlidar_ros2_driver_node --ros-args --params-file "
 
 정상 메시지: `[BR1] Starting motor before scan command`, `Lidar has started!`
 
-## 4. Terminal 2 — UKF + CNN State Estimation / Dashboard
+## 4. Terminal 2 — 기존 Dashboard / 상태 수집
 
-기존 V2 Dashboard와 `br1_state_io.py`, `br1_estimator.py`, `br1_wire_v4.py` 및 의존성이 필요하다. 기존 Dashboard와 이전 UKF 프로세스를 정상 종료하고 시리얼 포트 중복 점유가 없는지 확인한다.
+기존 `br1_dashboard.py`를 단독 실행한다. 이전 `ukf_cnn_state.run --live` 또는 다른 시리얼 점유 프로세스와 중복 실행하지 않는다.
 
 ```bash
-pgrep -af 'br1_dashboard.py|ukf_cnn.run|ukf_mppi|ukf_cnn_state'
+pgrep -af 'br1_dashboard.py|ukf_cnn_state|team_estimation/run.py'
 sudo fuser -v /dev/ttyACM0
 ```
 
-최초 설치 후 모의 테스트 (실제 모터 미구동):
-
-```bash
-cd ~/BR1_MPPI
-source .venv_perception/bin/activate
-python -m ukf_cnn_state.run --demo --frames 400 --require-cnn
-python -m unittest discover -s ukf_cnn_state/tests -v
-```
-
-측정 전용 모드 (우선 권장):
+기존 프로세스가 없다면 측정 전용으로 실행한다 (우선 권장).
 
 ```bash
 cd ~/BR1_MPPI
 source .venv_perception/bin/activate
 source /opt/ros/humble/setup.bash
-export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
-python -u -m ukf_cnn_state.run --live --ros
+python -u scripts/br1_dashboard.py
 ```
 
-WASD 제어 모드는 위 명령의 마지막 줄을 다음으로 대체한다 (동시 실행 금지).
+WASD 수동 제어는 기존 밸런싱 정상 확인 및 안전 확보 후에만, 위 명령의 마지막 줄을 다음으로 대체한다. 두 모드를 동시에 실행하지 않는다.
 
 ```bash
-python -u -m ukf_cnn_state.run --live --ros --drive
+python -u scripts/br1_dashboard.py --drive
 ```
 
-기존 Dashboard가 STM32 시리얼을 단독 소유하고 `/br1/pose`와 CSV를 제공한다. UKF/CNN에는 bounded queue 및 localhost UDP를 통해 원시 데이터를 전달한다. CSV tail은 사용하지 않는다. 기본 CNN 모델이 없으면 UKF_ONLY 진단 모드로 작동한다. 측정 전용 모드도 STM32 밸런싱을 해제하지 않는다.
+T2는 기존 `/br1/pose` 발행 및 `runs/wasd_*.csv` 기록을 담당한다. T8은 최신 CSV를 읽어 팀 UKF/CNN 상태를 독립 추정한다. T2의 CSV 기록 기능을 끄지 않는다. 측정 전용 모드는 WASD 송신을 하지 않지만 STM32 밸런싱 또는 토크까지 해제하는 기능은 아니다.
 
 <img width="1413" height="665" alt="image" src="https://github.com/user-attachments/assets/093941cd-ffb5-4cbb-8550-29d5a6d3c813" />
 
@@ -224,27 +217,56 @@ pandora@172.27.58.43
 
 ## 10. 전체 시스템 구조 및 추가 터미널
 
-### Terminal 8 — 실행하지 않음
+### Terminal 8 — 팀 UKF + CNN (실제 H16 모델)
 
-기존 `ukf_cnn.run --follow`는 T2에 통합되었으므로 별도 실행하지 않는다. `ukf_mppi`도 실행하지 않는다.
+T2가 최신 CSV를 기록하고 로봇을 안전하게 정지시킨 상태에서 실행한다. 기존 팀 C 가속 UKF 및 학습된 H16 CNN을 재사용한다. 새로 CNN을 학습할 필요는 없다.
+
+먼저 TensorRT 엔진과 가중치 parity 확인:
+
+```bash
+cd ~/BR1_MPPI
+source /opt/ros/humble/setup.bash
+python3 team_estimation/h16.py --backend tensorrt
+```
+
+`H16 PARITY PASS` 확인 후:
+
+```bash
+nice -n 10 python3 -u team_estimation/run.py --backend tensorrt --ros
+```
+
+TensorRT 모듈이 있는 Python 환경을 사용한다. 엔진 호환성 문제 시 이전 T8을 종료한 후, 검증용으로만 `--backend numpy`로 변경할 수 있다. 두 인스턴스를 동시에 실행하지 않는다. 최초 정지 보정 및 CNN 이력 축적 시간이 필요하다. 팀 모델 세부 사항은 `BR1/team_estimation/README.md` 참고.
 
 ### Terminal 9 — UKF/CNN Monitor
 
 ```bash
 source /opt/ros/humble/setup.bash
-ros2 topic echo /br1/pose_ukf_cnn std_msgs/msg/String --once --full-length
-ros2 topic hz /br1/pose_ukf_cnn
+ros2 topic echo /br1/pose_ukf_cnn_team std_msgs/msg/String --once --full-length
+ros2 topic hz /br1/pose_ukf_cnn_team
 ```
 
-두 명령은 순서대로 실행한다. 발행 목표 20Hz이며 실제 처리량에 따라 낮을 수 있다.
+| 확인 항목 | 정상 추정 후보 |
+|---|---|
+| reason | OK_SHADOW_CNN |
+| cnn_status | APPLIED |
+| cnn_calls, cnn_outputs | 지속 증가 |
+| estimate_valid, candidate_valid | true |
+| candidate_mppi_state | [x, y, yaw, v, omega] |
+| covariance_12 | 12×12 |
+| mppi_state | null (의도적) |
+| valid, control_ready, pose_transform_valid | false (의도적) |
+
+내부 필터 출력 목표 100Hz, ROS2 상태 미리보기 목표 10Hz. 실제 주파수는 위 명령으로 측정한다. 기존 odom과 구분된 `team_shadow_odom` 좌표계이며, 현재는 MPPI/Perception에 새 추정값을 직접 연결하지 않는다.
 
 ```mermaid
 flowchart TD
-    STM32[STM32 / IMU / Encoder / Torque] --> T2[Terminal 2: Dashboard + UKF/CNN]
+    STM32[STM32 / IMU / Encoder / Torque] --> T2[Terminal 2: 기존 Dashboard]
     T2 --> Pose["/br1/pose"]
     Pose --> T3[Terminal 3: Pose Monitor]
     Pose --> T4[Terminal 4: Perception Fusion]
-    T2 --> UKF["/br1/pose_ukf_cnn"]
+    T2 --> CSV["runs/wasd_*.csv"]
+    CSV --> T8[Terminal 8: 팀 UKF + H16 CNN]
+    T8 --> UKF["/br1/pose_ukf_cnn_team"]
     UKF --> T9[Terminal 9: UKF/CNN Monitor]
     T1[Terminal 1: LiDAR] --> T4
     Depth[Depth Camera] --> T4
@@ -253,7 +275,7 @@ flowchart TD
     T2 --> T7[Terminal 7: SSH Tunnel]
     T6 --> T7
     T7 --> Browser[Windows Browser: 8765 / 8769]
-    UKF -. 검증 후 .-> MPPI[외부 MPPI: 별도 개발]
+    UKF -. 좌표 및 지연 검증 후 .-> MPPI[외부 MPPI: 별도 개발]
     T5 -. 검증 후 .-> MPPI
 ```
 
@@ -266,8 +288,8 @@ source /opt/ros/humble/setup.bash
 ros2 topic list
 timeout 5s ros2 topic hz /scan
 timeout 5s ros2 topic hz /br1/pose
-timeout 5s ros2 topic hz /br1/pose_ukf_cnn
-ros2 topic info /br1/pose_ukf_cnn --verbose
+timeout 5s ros2 topic hz /br1/pose_ukf_cnn_team
+ros2 topic info /br1/pose_ukf_cnn_team --verbose
 ```
 
 ### CSV 갱신
@@ -278,9 +300,9 @@ CSV="$(ls -t runs/wasd_*.csv | head -n 1)"
 watch -n 1 "wc -l '$CSV'; ls -lh '$CSV'"
 ```
 
-CSV 크기가 증가하지 않으면 Terminal 2의 STM32 수신 상태부터 확인한다. CSV는 기록용이며 신규 UKF의 입력이 아니다. T2 재시작 시 최신 CSV 경로를 다시 선택한다.
+CSV 크기가 증가하지 않으면 Terminal 2의 STM32 수신 상태부터 확인한다. CSV는 T8의 실제 입력이므로 기록을 끄면 안 된다. T8은 최신 세션과 파일 회전을 자동 추적한다. `CSV_TIMEOUT`과 `rows=0`이면 T2 실행 및 파일 갱신 여부를 확인한다. `STANDSTILL_ZERO_WAIT`이면 정지 보정이 끝날 때까지 기다린다.
 
-UKF 출력의 `filter_segment`가 반복 증가하면 센서 유효성, 패킷 손실 및 `reason`을 확인한다. 짧은 누락은 제한된 예측 및 CNN history 초기화로 처리하며 장기 손실은 필터를 초기화한다. Publisher count는 1이어야 한다.
+UKF 출력의 `filter_segment`가 반복 증가하면 센서 유효성, 패킷 손실 및 `reason`을 확인한다. 오래된 행은 제외되며 데이터 시간 간격, MCU 유효성 등에 따라 필터가 초기화될 수 있다. Publisher count는 1이어야 한다. 안전 검증을 우회하지 않는다.
 
 ### STM32 연결
 
@@ -303,46 +325,75 @@ top -c
 
 로봇을 안전하게 정지시키고 지지한 상태에서 각 터미널을 Ctrl+C로 종료한다.
 
-Terminal 9 → 6 → 5 → 4 → 3 → 2 → 1 → 7
+Terminal 9 → 8 → 6 → 5 → 4 → 3 → 2 → 1 → 7
 
 Dashboard 종료만으로 STM32 밸런싱이나 모터 토크가 해제되지는 않으므로 별도로 확인한다.
 
-## 13. 현재 개발 상태
+## 13. 현재 개발 상태 (2027-01-02)
 
-- LiDAR 드라이버 수정 및 실제 작동 확인 완료
-- WASD 및 상태 측정 기능 구현
-- LiDAR 기울기에 따른 오차 보정
-- Local / Global Costmap 구현
-- 동적 장애물 추적 및 예측 기능 개발
-- UKF/CNN 실시간 입력 연결 및 CSV tail 의존성 제거 구현
-- CNN 학습 코드 포함, 실제 학습 가중치 미확보
-- UKF/CNN 실기 연속 추정 및 좌표 정합 검증 필요
-- MPPI 알고리즘 및 자동 모터 명령 송신 미포함
-- 새로운 로봇에서 전체 시스템 재현성 검증 필요
+| 항목 | 상태 |
+|---|---|
+| LiDAR 드라이버 수정 및 실제 작동 | 확인 완료 (이전 실험) |
+| WASD 및 기본 상태 측정 | 구현 및 이전 실기 확인 |
+| LiDAR/Depth 자세 보정, Local/Global Costmap | 구현 및 이전 실기 표시 확인 |
+| 동적 장애물 추적 및 예측 | 구현, 실기 정량 검증 미완료 |
+| 팀 UKF 12상태 및 실제 H16 CNN 가중치 결합 | 실제 Jetson 추론 확인 |
+| TensorRT 추론 및 MPPI 상태 벡터 후보 생성 | 실제 Jetson 확인 |
+| 기존 odom과 팀 좌표계 일치, 실시간 지연 및 정확도 | 검증 필요 |
+| MPPI 제어기, 자동 모터 명령 송신 | 별도 개발 (미포함) |
+| 새로운 로봇 전체 시스템 재현성 | 검증 필요 |
 
-현재 매뉴얼은 기존 Jetson 환경 기준이다. 새로운 로봇에서는 시리얼 포트, 센서 장착 위치, STM32 펌웨어, ODrive 설정 및 의존성 설치를 추가로 확인해야 한다. 최신 코드 설치 여부 및 전체 시스템의 실물 연속 작동은 아직 검증되지 않았다.
+기존 밸런싱, WASD 및 센서 제어 코드는 이번 UKF/CNN 패키지에서 변경하지 않았다. 기존 밸런싱 안정성 문제의 원인 및 복구 여부는 별도 담당팀 확인이 필요하다.
 
+### 13-1. 팀 UKF/CNN 실기 작동 기록
 
+2027-01-02 사용자 제공 Jetson ROS2 단일 상태 메시지 기준:
 
-## 14. CNN 학습 및 적용 (최초 1회)
+| 검증 지표 | 값 |
+|---|---:|
+| reason / cnn_status | OK_SHADOW_CNN / APPLIED |
+| backend | tensorrt |
+| 처리된 입력 행 | 21,790 |
+| CNN 추론 횟수 | 10,235 |
+| UKF/CNN 보정 출력 | 10,213 |
+| 오래된 입력 제외 행 | 2,970 |
+| 처리 시간 P95 | 6.46 ms |
+| 관측 source lag | 20.916 ms |
+| 해당 출력의 추정 데이터 age | 62.37 ms |
 
-기본 모델 경로는 `models/br1_nonlinear_cnn.npz`이다. 모델이 없으면 UKF_ONLY로 실행된다. 팀의 기존 affine residual CNN과 이번 nonlinear residual CNN은 학습 기준과 입력 context가 다르므로 기존 checkpoint를 그대로 사용하지 않는다.
+PC에서 팀 S4 실험 데이터와 비교했을 때 4,849개 출력 시각 일치, 12상태 최대 절대 차 약 5.31e-6. 실기 단일 상태 메시지의 누적 카운터와 시간 지표는 확인됐으나 실제 ROS 발행 주파수, 정확도 및 제어 안정성을 보증하지 않는다. 기존 CSV 전달과 관측 lag가 있으므로 제어용 실시간 스트림으로 승인되지 않았다.
 
-```bash
-cd ~/BR1_MPPI
-source .venv_perception/bin/activate
-mkdir -p models
-python -m ukf_cnn_state.train --csv datasets/cnn_randomized_train_v001.csv --output models/br1_nonlinear_cnn.npz
+상세 실험 근거는 `BR1/team_estimation/evidence/`에 포함한다. 전체 원본 160 MB 압축과 반복 실험 로그는 배포본에 넣지 않는다.
+
+## 14. GitHub 업로드
+
+Windows PowerShell에서 실행한다. ZIP을 0-2 방식으로 해제한 후 저장소 루트 README와 PC/Jetson용 팀 런타임만 추가한다.
+
+```powershell
+cd C:\estimation_planning_bridge
+git status
+git remote -v
+git add -- README.md BR1/team_estimation Jetson_Source/BR1_MPPI/team_estimation
+git status --short
 ```
 
-위 CSV는 실제 확보한 labeled simulation truth 데이터 경로로 변경한다. episode/control_step/time_s/is_fallen, 6개 state_*_true, 8개 IMU/encoder 채널, actuator_torque_sum_nm이 필요하다. 정답 상태가 없는 WASD CSV는 학습 정답으로 사용하지 않는다. 학습 데이터와 모델은 패키지에 포함되지 않는다.
+모델의 `.npz` 및 `.plan`이 기존 ignore 규칙에 의해 빠지지 않았는지 확인한다. 누락된 경우 아래처럼 해당 파일만 강제 추가한다.
 
-학습 후 T2를 종료하고 기존 환경을 유지한 채 다음으로 실행한다.
-
-```bash
-python -u -m ukf_cnn_state.run --live --ros --cnn models/br1_nonlinear_cnn.npz --require-cnn
+```powershell
+$roots = @("BR1/team_estimation", "Jetson_Source/BR1_MPPI/team_estimation")
+foreach ($r in $roots) {
+    git add -f -- "$r/vendor/cnn/cnn_h16_weights.npz" "$r/vendor/cnn/cnn_h16_parity.npz" "$r/vendor/cnn/cnn_h16_fp32.plan" "$r/vendor/live/code/cnn_norm.npz"
+}
+git diff --cached --stat
+git status --short
 ```
 
-수동 WASD가 필요하면 `--drive`를 추가한다. `--require-cnn`은 CNN 미적용 시 연구용 `mppi_state`를 null로 출력한다.
+스테이징된 파일이 위 업데이트 대상만인지 확인하고 commit/push 한다.
 
+```powershell
+git commit -m "Integrate verified team UKF-CNN and update execution manual"
+git pull --rebase origin main
+git push origin main
+```
 
+rebase 충돌 발생 시 해결 후 `git rebase --continue` 실행, 완료된 뒤 push한다. 팀원 변경을 삭제하거나 force push 하지 않는다. 팀 원본 압축, 별도 clone, runs CSV 로그, 가상환경 및 대용량 빌드 결과물은 커밋하지 않는다.
