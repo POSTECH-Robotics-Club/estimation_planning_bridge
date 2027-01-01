@@ -4,21 +4,6 @@
 
 MPPI 제어 자체는 포함하지 않으며, MPPI 제어 이전 단계까지의 데이터 생성 및 처리를 담당한다.
 
-## 1. 전체 시스템 구조
-
-```mermaid
-flowchart TD
-    A["STM32 / ODrive: IMU · Encoder · Torque"] --> B["상태 측정: br1_dashboard.py"]
-    C["LiDAR / RealSense: 거리 · 장애물 · Depth"] --> D["Perception: 자세 보정 · LiDAR/Depth 융합"]
-    B --> E["UKF + CNN: 12상태 추정 · 동역학 잔차 보정 · 슬립 · 공분산"]
-    B --> D
-    D --> F["Costmap: Local Map · Global Map · 동적 장애물"]
-    E --> G["Estimation Planning Bridge"]
-    F --> G
-    G -. "좌표계 및 지연 검증 이후 연결" .-> H["MPPI 자율주행 제어기: 별도 개발 대상"]
-```
-
-현재 UKF·CNN은 독립적으로 상태를 추정하고 있으며, 코스트맵은 검증된 기존 `/br1/pose`를 사용한다.
 
 ## 2. 최초 파일 업로드
 
@@ -49,38 +34,7 @@ ssh pandora@172.27.58.43 "mkdir -p ~/BR1_MPPI/team_estimation"
 scp BR1/team_estimation/bootstrap.py BR1/team_estimation/h16.py BR1/team_estimation/run.py BR1/team_estimation/README.md pandora@172.27.58.43:~/BR1_MPPI/team_estimation/
 ```
 
-검증 프로그램까지 업로드하려면:
 
-```powershell
-scp -r BR1/team_estimation/tests pandora@172.27.58.43:~/BR1_MPPI/team_estimation/
-```
-
-기존 밸런싱, WASD, 센서 및 매핑 프로그램은 그대로 유지한다.
-
-### 2-3. 상태 추정 팀 원본 확인
-
-Jetson에서 실행한다.
-
-```bash
-ls ~/br1_live2_20261226
-ls ~/br1_latency_20261215
-```
-
-필요한 모델 파일 확인:
-
-```bash
-ls ~/br1_live2_20261226/code/cnn_norm.npz
-ls ~/br1_latency_20261215/cnn/cnn_h16_weights.npz
-ls ~/br1_latency_20261215/cnn/cnn_h16_fp32.plan
-ls ~/br1_latency_20261215/cnn/cnn_h16_parity.npz
-```
-
-팀 원본은 우리 GitHub 저장소에 중복 업로드하지 않는다.
-
-- [상태 추정 팀 GitHub](https://github.com/POSTECH-Robotics-Club/Prc_state_estimation_team)
-- [Estimation Planning Bridge GitHub](https://github.com/POSTECH-Robotics-Club/estimation_planning_bridge)
-
-팀 저장소에 현재 사용하는 12월 모델과 TensorRT 엔진까지 모두 포함되어 있는지는 별도로 확인해야 한다.
 
 ## 3. Jetson 연결
 
@@ -147,6 +101,9 @@ source /opt/ros/humble/setup.bash
 
 python -u scripts/br1_dashboard.py --drive
 ```
+
+<img width="958" height="812" alt="image" src="https://github.com/user-attachments/assets/fadc1bdd-ed20-486e-9894-b8e7611dcdf5" />
+
 
 두 프로그램을 동시에 실행하지 않는다.
 
@@ -273,6 +230,11 @@ python -u br1_quality/costmap_dashboard_hold.py
 ```text
 http://127.0.0.1:8769/
 ```
+
+<img width="933" height="835" alt="image" src="https://github.com/user-attachments/assets/c34f7bfd-3bda-42ea-8ce0-e83d4374af29" />
+<img width="941" height="568" alt="image" src="https://github.com/user-attachments/assets/1b1b58a1-2fc6-45ea-9cc5-829753e2949a" />
+
+
 
 ### 터미널 7 — Windows 브라우저 연결
 
