@@ -345,27 +345,4 @@ python -u -m ukf_cnn_state.run --live --ros --cnn models/br1_nonlinear_cnn.npz -
 
 수동 WASD가 필요하면 `--drive`를 추가한다. `--require-cnn`은 CNN 미적용 시 연구용 `mppi_state`를 null로 출력한다.
 
-## 15. 외부 MPPI 연동 인터페이스
 
-| 출력 | 경로 / 형식 |
-|---|---|
-| 기존 Pose | `/br1/pose` |
-| 통합 상태 | `/br1/pose_ukf_cnn` (`std_msgs/msg/String`, JSON) |
-| 최신 상태 파일 | `runs/ukf_cnn_state_latest.json` |
-| Occupancy Grid | `runs/perception_stage4.npz` |
-| Costmap | `runs/perception_costmap.npz` |
-
-`mppi_state`는 연구용 `[x(m), y(m), yaw(rad), v(m/s), yaw_rate(rad/s)]` 또는 null이다. `longitudinal_state`는 6차원 UKF 상태이며 `longitudinal_covariance`는 6×6 공분산이다.
-
-| 필드 | 확인 기준 |
-|---|---|
-| candidate_valid / estimate_valid | 수치 후보 존재 여부 |
-| ready_for_analysis | 연구용 출력 준비 여부 |
-| estimator_mode / cnn_applied / checkpoint_loaded | UKF_CNN 및 실제 CNN 적용 확인 |
-| filter_segment / frame_epoch / session_id | 초기화 및 좌표계 변경 식별 |
-| stamp_ns / age_ns | host 수신 기준 시간 및 freshness |
-| valid / control_ready / pose_transform_valid / map_alignment_verified | 실기 검증 전 false 유지 |
-
-소비자는 150ms freshness, session/epoch/segment 변경, replay/test_weights 및 null 상태를 확인한다. 기존 wheel 기반 지도와 UKF/CNN의 x/y는 다를 수 있다. 실기 보정, 독립 기준 위치·속도, 센서 및 토크 부호, 좌표계·시간 정합 검증 전에는 실제 제어에 사용하지 않는다.
-
-패키지 검증 범위: 단위 테스트 7종 통과, 합성 400프레임에서 UKF 후보 399회 및 CNN 보정 368회. 실제 Jetson ROS2 통합 실행 및 학습 모델 정확도는 아직 검증 전이다. 상세 내용은 `BR1/ukf_cnn_state/README.md` 참조.
