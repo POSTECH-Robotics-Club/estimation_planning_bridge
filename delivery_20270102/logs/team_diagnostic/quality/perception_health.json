@@ -1,0 +1,19 @@
+{
+  "status_time_ns": 1798892109920613536,
+  "stamp_ns": 1798892109393587521,
+  "sequence": 3379,
+  "frame_id": "team_shadow_odom",
+  "frame_epoch": 141871261,
+  "valid": false,
+  "lidar_valid": true,
+  "depth_valid": false,
+  "pose_transform_valid": false,
+  "tracking_valid": false,
+  "pose_input_fresh": false,
+  "depth_input_fresh": true,
+  "lidar_last_measurement_ns": 1798892109642208840,
+  "depth_last_measurement_ns": 1798892109492182528,
+  "depth_last_capture_ns": 1798892109858484736,
+  "error_code": 128,
+  "diagnostic_only": true
+}

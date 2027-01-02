@@ -1,0 +1,1 @@
+{"arm": "ukfcnn", "backend": "numpy", "rows": 8880, "outputs": 4849, "same_times": true, "max_abs": 5.3051618422866875e-06, "mean_push_ms": 1.653734766127831, "p95_push_ms": 4.457784499976469, "model_calls": 4834, "fault": "None"}

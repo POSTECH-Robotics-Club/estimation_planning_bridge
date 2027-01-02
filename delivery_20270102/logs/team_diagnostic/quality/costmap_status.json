@@ -1,0 +1,59 @@
+{
+  "current": {
+    "time_ns": 1798893389569966240,
+    "error_code": 144,
+    "reason": "STALE|NO_OUTPUT",
+    "valid": false,
+    "epoch": null,
+    "seq": null,
+    "mode": null,
+    "scan_count": null,
+    "camera_count": null,
+    "pose_count": null,
+    "lidar_ns": null,
+    "depth_ns": null,
+    "depth_age_ms": null,
+    "compute_ms": null,
+    "write_ms": null,
+    "scan_start_to_file_ms": null,
+    "scan_end_to_file_ms": null,
+    "depth_to_file_ms": null,
+    "schema": null,
+    "free_cells": null,
+    "detail": "no new stage4 file"
+  },
+  "window": 100,
+  "output_hz": 0,
+  "published": 1237,
+  "rejected": 0,
+  "live": 1237,
+  "non_live": 0,
+  "live_pct": 100.0,
+  "compute_ms": {
+    "mean": 12.17664096,
+    "median": 10.483728,
+    "p95": 19.7548352
+  },
+  "write_ms": {
+    "mean": 18.47321792,
+    "median": 16.915968,
+    "p95": 25.632419199999998
+  },
+  "scan_start_to_file_ms": {
+    "mean": 377.37393584000006,
+    "median": 378.04312000000004,
+    "p95": 404.749826
+  },
+  "scan_end_to_file_ms": {
+    "mean": 271.60428986,
+    "median": 272.24629400000003,
+    "p95": 298.9909822
+  },
+  "depth_to_file_ms": {
+    "mean": 289.35790848,
+    "median": 289.902864,
+    "p95": 323.082144
+  },
+  "non_live_pct": 0.0,
+  "drive_ready": false
+}

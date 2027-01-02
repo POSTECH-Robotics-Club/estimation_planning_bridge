@@ -1,0 +1,74 @@
+{
+  "schema": "cnn_ukf_compute_1",
+  "status": "COMPLETE",
+  "hostname": "Pandora",
+  "architecture": "aarch64",
+  "backend": "tensorrt",
+  "numpy": "1.21.5",
+  "configuration": {
+    "package": "/home/pandora/cnn_ukf_integration_20261114_v4/runtime/metadata.json",
+    "out_dir": "/home/pandora/cnn_ukf_integration_20261114_v4/final_benchmark",
+    "backend": "tensorrt",
+    "model": null,
+    "checkpoint": null,
+    "engine": "/home/pandora/cnn_ukf_integration_20261114_v4/cnn_fp32.plan",
+    "samples": 1000,
+    "warmup": 100,
+    "wheel_rate_lift": "slip"
+  },
+  "scope": "SYNTHETIC_1MS_FEATURES_5_PREDICT_1_UPDATE_NO_HARDWARE",
+  "checkpoint_role": "PRE_HARDWARE_PRE_SI_PRETRAINING",
+  "model_hash": "d6a0dc805b30f79112f831836361230d0e8ec0356136e37e7459ca8947cc9fb2",
+  "build_or_load_seconds": 4.700601676000588,
+  "cases": [
+    {
+      "mode": "nominal",
+      "samples": 1000,
+      "mean_ms": 4.3445346570000005,
+      "p50_ms": 4.338533999999999,
+      "p95_ms": 4.40544575,
+      "p99_ms": 4.4329575199999995,
+      "max_ms": 4.483227,
+      "over_5ms": 0,
+      "active_predictions": 0,
+      "network_calls": 0,
+      "min_covariance_eigenvalue": 1.0000024112471076e-10
+    },
+    {
+      "mode": "linear_mean",
+      "samples": 1000,
+      "mean_ms": 4.5778159370000004,
+      "p50_ms": 4.575165,
+      "p95_ms": 4.6077116,
+      "p99_ms": 4.62736632,
+      "max_ms": 4.672288,
+      "over_5ms": 0,
+      "active_predictions": 5000,
+      "network_calls": 0,
+      "min_covariance_eigenvalue": 1.0000024943222873e-10
+    },
+    {
+      "mode": "cnn",
+      "samples": 1000,
+      "mean_ms": 5.807019308999999,
+      "p50_ms": 5.799439,
+      "p95_ms": 5.888720999999999,
+      "p99_ms": 5.9176692,
+      "max_ms": 6.385647,
+      "over_5ms": 1000,
+      "active_predictions": 5000,
+      "network_calls": 5000,
+      "min_covariance_eigenvalue": 1.0000052898512358e-10
+    }
+  ],
+  "tensorrt": "10.3.0",
+  "cnn_device": "CUDA_GPU_FP32_TF32_DISABLED",
+  "cuda_graph": true,
+  "cpu_gpu_overlap": true,
+  "parity": {
+    "status": "PASS",
+    "cases": 64,
+    "physical_residual_max_abs": 3.5048879659660415e-08,
+    "normalized_max_abs": 1.0430812843045837e-07
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "current": {
+    "time_ns": 1798893389496170912,
+    "error_code": 0,
+    "reason": "OK",
+    "valid": false,
+    "epoch": 1462163212,
+    "seq": 7741,
+    "mode": "LIVE",
+    "scan_count": 10257,
+    "camera_count": 38263,
+    "pose_count": 500,
+    "lidar_ns": 1798893389186243000,
+    "depth_ns": 1798893389266804480,
+    "depth_age_ms": 25,
+    "compute_ms": 126.121504,
+    "write_ms": 7.764096,
+    "scan_start_to_file_ms": 309.842504,
+    "scan_end_to_file_ms": 203.882746,
+    "depth_to_file_ms": 229.281024,
+    "schema": "PASS",
+    "free_cells": 78,
+    "detail": null
+  },
+  "window": 100,
+  "output_hz": 5.01,
+  "published": 6780,
+  "rejected": 961,
+  "live": 6780,
+  "non_live": 0,
+  "live_pct": 100.0,
+  "compute_ms": {
+    "mean": 127.50896960000001,
+    "median": 124.17912,
+    "p95": 142.4943632
+  },
+  "write_ms": {
+    "mean": 8.263406080000001,
+    "median": 8.07048,
+    "p95": 10.108195199999999
+  },
+  "scan_start_to_file_ms": {
+    "mean": 351.78157816,
+    "median": 350.38791200000003,
+    "p95": 403.11907319999995
+  },
+  "scan_end_to_file_ms": {
+    "mean": 246.05759017,
+    "median": 247.194164,
+    "p95": 299.10175504999995
+  },
+  "depth_to_file_ms": {
+    "mean": 262.3376703999999,
+    "median": 260.34263999999996,
+    "p95": 320.3076352
+  },
+  "scan_callback_hz": 8.09,
+  "camera_buffer_hz": 29.98,
+  "non_live_pct": 0.0,
+  "drive_ready": false
+}

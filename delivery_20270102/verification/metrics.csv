@@ -1,0 +1,9 @@
+metric,value,unit,source,status
+state_fresh,5988,count,recomputed JSONL,PASS
+state_rate,99.7993365340101,Hz,recomputed JSONL,PASS
+state_age_p95,51.129592,ms,recomputed JSONL,MEASURED
+perception_sample,53,count,archive,MEASURED
+costmap_sample,43,count,archive,MEASURED
+fusion_2hz,4.9,Hz,user comparison,BELOW_TARGET
+fusion_1hz,5.59,Hz,user comparison,BELOW_TARGET
+control_validated,False,bool,summary,NOT_TESTED

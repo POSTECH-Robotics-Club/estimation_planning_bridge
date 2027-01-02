@@ -1,0 +1,3 @@
+states 6001 fresh 5988 Hz 99.7993365340101 P95 ms 51.129592
+*stage4.npz 53 {('team_shadow_odom', 585450475, False)} max_free 189 max_dynamic 0
+*costmap.npz 43 {('team_shadow_odom', 585450475, False)} max_free 183 max_dynamic 3

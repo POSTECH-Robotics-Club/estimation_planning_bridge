@@ -1,0 +1,1 @@
+{"arm": "ukf", "backend": "numpy", "rows": 8880, "outputs": 4849, "same_times": true, "max_abs": 7.727332902516225e-06, "mean_push_ms": 0.6357599645265364, "p95_push_ms": 1.7361834999860548, "model_calls": 0, "fault": "None"}

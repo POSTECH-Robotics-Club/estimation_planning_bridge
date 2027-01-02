@@ -1,0 +1,8 @@
+{
+  "seconds": 60.000398880000375,
+  "unique_fresh_states": 5988,
+  "mean_hz": 99.7993365340101,
+  "age_p95_ms": 51.129592,
+  "map_snapshots": 426,
+  "control_validated": false
+}
