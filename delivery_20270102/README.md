@@ -194,4 +194,3 @@ python3 integration/capture.py --seconds 60 --output runs/integration_capture_$(
 - `examples/state_map_reader.py`: ROS 상태와 NPZ 지도 읽기 전용 예제
 - `versions_manifest.json`: 포함 파일 SHA256 (Git commit/외부 모델 버전 대체 아님)
 
-출발·정지·전환 응답은 담당자 보고 기준 `planning_team`, `feature/br1-command-generator`, `delivery_20270102/` 참조. 해당 자료는 중복 포함하지 않았으며 이 인계본에서 독립 검증하지 않았다.
